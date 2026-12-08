@@ -64,7 +64,7 @@ const LegalCenter = ({ onOpenCookies }) => {
     <div className="space-y-6">
       <PageHeader
         title="Centro Legal, Privacidad y Transparencia"
-        subtitle={`Titular Legal: ${legalConfig.companyName} • NIT: ${legalConfig.nit} • Contacto Legal: ${legalConfig.email}`}
+        subtitle={`Titular Legal: ${legalConfig.companyName}${legalConfig.nit ? ` • NIT: ${legalConfig.nit}` : ''} • Contacto Legal: ${legalConfig.email}`}
         badge="Habeas Data & Cumplimiento Legal"
         badgeIcon={HiShieldCheck}
         badgeColor="indigo"

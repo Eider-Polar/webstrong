@@ -6,6 +6,8 @@ import usePos from '../hooks/usePos';
 import useMembership from '../hooks/useMembership';
 import useCommunication from '../hooks/useCommunication';
 import LegalModal from '../components/legal/LegalModal';
+import clienteAxios from '../config/clienteAxios';
+import { DEFAULT_LEGAL_CONFIG } from '../constants/legalTexts';
 import {
   HiLightningBolt,
   HiClipboardList,
@@ -22,7 +24,7 @@ import {
 } from 'react-icons/hi';
 import { FaWhatsapp } from 'react-icons/fa';
 
-const DEFAULT_WHATSAPP = '573001234567';
+const DEFAULT_WHATSAPP = import.meta.env.VITE_WHATSAPP_NUMBER || '573001234567';
 
 const GYM_SERVICES = [
   {
@@ -69,87 +71,6 @@ const GYM_SERVICES = [
   }
 ];
 
-const FALLBACK_PLANS = [
-  {
-    id: 'plan-1',
-    name: 'Plan Mensual Strong',
-    price: 90000,
-    durationDays: 30,
-    badge: 'Más Popular',
-    features: [
-      'Acceso ilimitado a zona de musculación y cardio',
-      'Rutina semanal personalizada en la plataforma',
-      'Valoración antropométrica y ficha médica inicial',
-      'Acceso a eventos y comunidad del gimnasio'
-    ]
-  },
-  {
-    id: 'plan-2',
-    name: 'Plan Trimestral Pro',
-    price: 240000,
-    durationDays: 90,
-    badge: 'Ahorra 11%',
-    features: [
-      '3 meses de acceso total a todas las zonas',
-      'Actualización mensual de rutina de entrenamiento',
-      '3 Controles de medidas y evolución corporal',
-      'Prioridad en torneos y eventos especiales'
-    ]
-  },
-  {
-    id: 'plan-3',
-    name: 'Plan Semestral Élite',
-    price: 450000,
-    durationDays: 180,
-    badge: 'Mejor Valor',
-    features: [
-      '6 meses de entrenamiento continuo sin restricciones',
-      'Planificación avanzada por objetivos (fuerza/hipertrofia)',
-      'Seguimiento antropométrico completo',
-      'Beneficios exclusivos en tienda y eventos'
-    ]
-  }
-];
-
-const FALLBACK_STORE_PRODUCTS = [
-  {
-    id: 'demo-1',
-    name: 'Camiseta Oversize Strong Gym',
-    category: 'Ropa Hombre',
-    price: 65000,
-    sizes: 'S, M, L, XL',
-    image: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=600',
-    description: 'Algodón premium transpirable de alto gramaje, corte deportivo.'
-  },
-  {
-    id: 'demo-2',
-    name: 'Conjunto Seamless Pro Mujer',
-    category: 'Ropa Mujer',
-    price: 115000,
-    sizes: 'XS, S, M, L',
-    image: 'https://images.unsplash.com/photo-1518310383802-640c2de311b2?w=600',
-    description: 'Alta compresión, cintura alta, ajuste anatómico y secado rápido.'
-  },
-  {
-    id: 'demo-3',
-    name: 'Straps de Levantamiento & Cinturón',
-    category: 'Accesorios',
-    price: 55000,
-    sizes: 'Unitalla',
-    image: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=600',
-    description: 'Agarre reforzado para peso muerto, dominadas y entrenamientos pesados.'
-  },
-  {
-    id: 'demo-4',
-    name: 'Shaker Oficial + Toalla Microfibra',
-    category: 'Accesorios',
-    price: 45000,
-    sizes: 'Unitalla',
-    image: 'https://images.unsplash.com/photo-1584735935682-2f2b69dff9d2?w=600',
-    description: 'Kit esencial de hidratación e higiene para tus sesiones en el gimnasio.'
-  }
-];
-
 const LandingPage = ({ embedded = false, onOpenCookies }) => {
   const { isAuthenticated, user } = useAuth();
   const { products: storeProducts, fetchEcommerceProducts } = useEcommerce();
@@ -161,6 +82,7 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
   const [selectedStoreCategory, setSelectedStoreCategory] = useState('Todos');
   const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [legalModalTab, setLegalModalTab] = useState('terms');
+  const [legalConfig, setLegalConfig] = useState(DEFAULT_LEGAL_CONFIG);
 
   useEffect(() => {
     fetchEcommerceProducts({ published: true });
@@ -168,10 +90,18 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
     fetchPlans(true);
     fetchAnnouncements();
     fetchEvents();
+    clienteAxios
+      .get('/legal/documents')
+      .then(({ data: res }) => {
+        if (res?.success && res?.data?.config) {
+          setLegalConfig(res.data.config);
+        }
+      })
+      .catch(() => {});
   }, [fetchEcommerceProducts, fetchPosProducts, fetchPlans, fetchAnnouncements, fetchEvents]);
 
-  const activePlans = membershipPlans && membershipPlans.length > 0 ? membershipPlans : FALLBACK_PLANS;
-  const rawStore = storeProducts && storeProducts.length > 0 ? storeProducts : FALLBACK_STORE_PRODUCTS;
+  const activePlans = membershipPlans || [];
+  const rawStore = storeProducts || [];
   const filteredStore = rawStore.filter((p) => {
     if (selectedStoreCategory === 'Todos') return true;
     return (p.category || '').toLowerCase() === selectedStoreCategory.toLowerCase();
@@ -202,13 +132,10 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
       {!embedded && (
         <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-2xs">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
-            {/* Logo */}
-            <Link to="/" className="flex items-center gap-3 group">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center shadow-md shadow-indigo-200 group-hover:scale-105 transition-transform">
-                <span className="text-2xl font-black text-white">S</span>
-              </div>
+            {/* Nombre de Marca (sin ícono) */}
+            <Link to="/" className="flex items-center group">
               <div className="flex flex-col">
-                <span className="font-black text-lg tracking-wider text-slate-900 leading-none">
+                <span className="font-black text-xl tracking-wider text-slate-900 group-hover:text-indigo-600 transition-colors leading-none">
                   STRONG GYM
                 </span>
                 <span className="text-[10px] uppercase font-extrabold tracking-widest text-indigo-600 mt-1">
@@ -294,8 +221,8 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
         <div className="absolute -top-32 -left-32 w-96 h-96 bg-indigo-600/25 rounded-full blur-3xl pointer-events-none"></div>
         <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-violet-600/25 rounded-full blur-3xl pointer-events-none"></div>
 
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center relative z-10">
-          <div className="lg:col-span-7 space-y-6">
+        <div className="max-w-7xl mx-auto relative z-10">
+          <div className="max-w-3xl space-y-6">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-extrabold uppercase tracking-wider">
               <span>🔥 El Gimnasio más completo para tu transformación</span>
             </div>
@@ -368,28 +295,6 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
               </div>
             </div>
           </div>
-
-          {/* Imagen / Tarjeta Visual Derecha */}
-          <div className="lg:col-span-5">
-            <div className="relative rounded-3xl overflow-hidden border-2 border-slate-800 shadow-2xl bg-slate-900">
-              <img
-                src="https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=900"
-                alt="Instalaciones STRONG GYM"
-                className="w-full h-80 sm:h-96 object-cover opacity-90"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent flex flex-col justify-end p-6">
-                <span className="px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 font-black text-[10px] uppercase tracking-wider w-fit mb-2">
-                  Abierto Todos los Días
-                </span>
-                <h3 className="text-xl font-black text-white">
-                  Instalaciones de Alto Rendimiento
-                </h3>
-                <p className="text-xs text-slate-300 mt-1">
-                  Entrenadores calificados, ambiente motivador y seguimiento real en cada sesión.
-                </p>
-              </div>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -448,8 +353,15 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {activePlans.map((plan, idx) => {
+          {activePlans.length === 0 ? (
+            <div className="bg-white rounded-3xl p-10 text-center border border-slate-200">
+              <p className="text-sm font-bold text-slate-500">
+                Próximamente estaremos publicando nuestros planes y promociones de membresía.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {activePlans.map((plan, idx) => {
               const isHighlighted = idx === 0 || Boolean(plan.badge || plan.promo_badge);
               const price = typeof plan.price === 'number' ? plan.price : parseFloat(plan.price_cop || plan.price || 0);
               const days = plan.durationDays || plan.duration_days || 30;
@@ -458,11 +370,7 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
                   ? plan.features
                   : Array.isArray(plan.benefits) && plan.benefits.length > 0
                   ? plan.benefits
-                  : [
-                      'Acceso completo a máquinas y peso libre',
-                      'Rutina digital personalizada',
-                      'Seguimiento antropométrico'
-                    ];
+                  : [];
 
               return (
                 <div
@@ -492,14 +400,16 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
                       <span className="text-xs font-bold text-slate-400">COP</span>
                     </div>
 
-                    <div className="space-y-2.5 py-4 border-t border-slate-100 text-xs text-slate-600">
-                      {features.map((f, i) => (
-                        <div key={i} className="flex items-start gap-2.5">
-                          <HiCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                          <span>{f}</span>
-                        </div>
-                      ))}
-                    </div>
+                    {features.length > 0 && (
+                      <div className="space-y-2.5 py-4 border-t border-slate-100 text-xs text-slate-600">
+                        {features.map((f, i) => (
+                          <div key={i} className="flex items-start gap-2.5">
+                            <HiCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                            <span>{f}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <div className="pt-5 border-t border-slate-100 flex flex-col gap-2 mt-4">
@@ -540,6 +450,7 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
               );
             })}
           </div>
+          )}
         </section>
 
         {/* 5. TIENDA VIRTUAL: ROPA DEPORTIVA Y ACCESORIOS */}
@@ -576,8 +487,15 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {filteredStore.slice(0, 8).map((prod) => {
+          {filteredStore.length === 0 ? (
+            <div className="bg-white rounded-3xl p-10 text-center border border-slate-200">
+              <p className="text-sm font-bold text-slate-500">
+                No hay productos disponibles en esta categoría por el momento.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {filteredStore.slice(0, 8).map((prod) => {
               const price = typeof prod.price === 'number' ? prod.price : parseFloat(prod.price_cop || prod.price || 0);
               const img = prod.image || prod.image_url || 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=600';
 
@@ -639,6 +557,7 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
               );
             })}
           </div>
+          )}
         </section>
 
         {/* 6. SUPLEMENTOS, BEBIDAS Y SNACKS EN MOSTRADOR (POS) */}
@@ -815,7 +734,7 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <div>
             <p className="font-black text-slate-900">
-              STRONG GYM S.A.S. • NIT 901.000.000-1
+              {legalConfig.companyName}{legalConfig.nit ? ` • NIT ${legalConfig.nit}` : ''}
             </p>
             <p className="text-[11px] mt-0.5">
               Cumplimiento Ley 1581 de 2012 (Habeas Data) • Todos los derechos reservados.

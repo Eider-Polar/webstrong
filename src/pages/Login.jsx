@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useLocation, Link } from 'react-router-dom';
 import LegalModal from '../components/legal/LegalModal';
+import clienteAxios from '../config/clienteAxios';
+import { DEFAULT_LEGAL_CONFIG } from '../constants/legalTexts';
+import { BRAND_LOGO_URL } from '../constants/brand';
 import useAuth from '../hooks/useAuth';
 import useAlerta from '../hooks/useAlerta';
 import {
@@ -42,6 +45,18 @@ const Login = () => {
   const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [legalModalTab, setLegalModalTab] = useState('terms');
   const [acceptedVersions, setAcceptedVersions] = useState({ termsVersion: 'v1.0', privacyVersion: 'v1.0' });
+  const [legalConfig, setLegalConfig] = useState(DEFAULT_LEGAL_CONFIG);
+
+  useEffect(() => {
+    clienteAxios
+      .get('/legal/documents')
+      .then(({ data: res }) => {
+        if (res?.success && res?.data?.config) {
+          setLegalConfig(res.data.config);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Estados para verificación y recuperación con PIN de 6 dígitos
   const [pendingEmail, setPendingEmail] = useState('');
@@ -261,9 +276,11 @@ const Login = () => {
 
       {/* Brand Header */}
       <div className="text-center mb-7">
-        <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-600 mx-auto flex items-center justify-center shadow-md shadow-indigo-200 mb-4">
-          <span className="text-3xl font-black text-white">S</span>
-        </div>
+        <img
+          src={BRAND_LOGO_URL}
+          alt="Logo STRONG GYM"
+          className="w-16 h-16 rounded-2xl object-cover mx-auto shadow-md shadow-indigo-200 mb-4 border border-slate-200"
+        />
         <h2 className="text-2xl font-black tracking-tight text-slate-900">STRONG GYM</h2>
         <p className="text-xs text-slate-500 mt-1 uppercase tracking-widest font-bold">
           {mode === 'login' && 'Acceso al Sistema'}
@@ -536,12 +553,13 @@ const Login = () => {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">DNI / Documento</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">DNI / Documento *</label>
                   <input
                     type="text"
                     placeholder="12345678"
                     value={documentId}
                     onChange={(e) => setDocumentId(e.target.value)}
+                    required
                     className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 transition-all"
                   />
                 </div>
@@ -594,6 +612,43 @@ const Login = () => {
             />
           </div>
 
+          {mode === 'register' && (
+            <div className="flex items-start gap-2.5 pt-1 p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <input
+                id="accept-terms-checkbox"
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded border-slate-300 accent-indigo-600 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0"
+              />
+              <label htmlFor="accept-terms-checkbox" className="text-xs text-slate-600 leading-relaxed cursor-pointer">
+                He leído y acepto expresamente los{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLegalModalTab('terms');
+                    setLegalModalOpen(true);
+                  }}
+                  className="font-bold text-indigo-600 hover:underline cursor-pointer"
+                >
+                  Términos y Condiciones
+                </button>{' '}
+                y la{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLegalModalTab('privacy');
+                    setLegalModalOpen(true);
+                  }}
+                  className="font-bold text-indigo-600 hover:underline cursor-pointer"
+                >
+                  Política de Tratamiento de Datos
+                </button>
+                . *
+              </label>
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={loading}
@@ -625,6 +680,68 @@ const Login = () => {
           )}
         </form>
       )}
+
+      {/* Pie de página legal en Login/Registro */}
+      <div className="mt-6 pt-4 border-t border-slate-100 text-center space-y-1.5">
+        <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold text-slate-500">
+          <button
+            type="button"
+            onClick={() => {
+              setLegalModalTab('privacy');
+              setLegalModalOpen(true);
+            }}
+            className="hover:text-indigo-600 underline cursor-pointer"
+          >
+            Política de Privacidad
+          </button>
+          <span>•</span>
+          <button
+            type="button"
+            onClick={() => {
+              setLegalModalTab('terms');
+              setLegalModalOpen(true);
+            }}
+            className="hover:text-indigo-600 underline cursor-pointer"
+          >
+            Términos y Condiciones
+          </button>
+          <span>•</span>
+          <button
+            type="button"
+            onClick={() => {
+              setLegalModalTab('cookies');
+              setLegalModalOpen(true);
+            }}
+            className="hover:text-indigo-600 underline cursor-pointer"
+          >
+            Cookies
+          </button>
+          <span>•</span>
+          <button
+            type="button"
+            onClick={() => {
+              setLegalModalTab('notice');
+              setLegalModalOpen(true);
+            }}
+            className="hover:text-indigo-600 underline cursor-pointer"
+          >
+            Aviso Legal
+          </button>
+        </div>
+        <p className="text-[10px] text-slate-400">
+          {legalConfig.companyName}{legalConfig.nit ? ` • NIT ${legalConfig.nit}` : ''}
+        </p>
+      </div>
+
+      <LegalModal
+        isOpen={legalModalOpen}
+        initialTab={legalModalTab}
+        onClose={() => setLegalModalOpen(false)}
+        onAcceptTermsAndPrivacy={(versions) => {
+          setAcceptedTerms(true);
+          if (versions) setAcceptedVersions(versions);
+        }}
+      />
     </div>
   );
 };

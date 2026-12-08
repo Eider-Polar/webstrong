@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import useAuth from '../hooks/useAuth';
+import useMembership from '../hooks/useMembership';
 import useAlerta from '../hooks/useAlerta';
 import { useNavigate } from 'react-router-dom';
 import clienteAxios from '../config/clienteAxios';
 import {
   PageHeader,
   SearchFilterBar,
+  Modal,
   ConfirmModal,
   EmptyState,
   LoadingState,
@@ -14,19 +16,37 @@ import {
 } from '../components';
 import {
   HiUserGroup,
+  HiUserAdd,
   HiClipboardList,
   HiHeart,
   HiShieldCheck,
-  HiCreditCard
+  HiCreditCard,
+  HiEye,
+  HiEyeOff
 } from 'react-icons/hi';
 
 const Socios = () => {
-  const { clients, loading, isWorker, isAdmin, fetchClients } = useAuth();
+  const { clients, loading, isWorker, isAdmin, fetchClients, createClient } = useAuth();
+  const { plans, fetchPlans, assignSubscription } = useMembership();
   const { mostrarAlerta } = useAlerta();
   const navigate = useNavigate();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('all'); // 'all' | 'active' | 'inactive'
+
+  // Modal para crear nuevo socio desde Administración
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [submittingCreate, setSubmittingCreate] = useState(false);
+  const [showCreatePassword, setShowCreatePassword] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    full_name: '',
+    email: '',
+    phone: '',
+    document_id: '',
+    password: '',
+    plan_id: '',
+    start_date: new Date().toISOString().split('T')[0]
+  });
 
   // Confirm modal para activar / desactivar socio
   const [confirmToggle, setConfirmToggle] = useState({
@@ -39,7 +59,61 @@ const Socios = () => {
 
   useEffect(() => {
     fetchClients();
-  }, [fetchClients]);
+    if (isAdmin) {
+      fetchPlans(true);
+    }
+  }, [fetchClients, fetchPlans, isAdmin]);
+
+  const handleOpenCreateModal = () => {
+    setCreateForm({
+      full_name: '',
+      email: '',
+      phone: '',
+      document_id: '',
+      password: '',
+      plan_id: '',
+      start_date: new Date().toISOString().split('T')[0]
+    });
+    setShowCreatePassword(false);
+    setIsCreateModalOpen(true);
+  };
+
+  const handleCreateClientSubmit = async (e) => {
+    e.preventDefault();
+    if (!isAdmin) return;
+
+    if (!createForm.full_name.trim() || !createForm.email.trim()) {
+      mostrarAlerta('El nombre completo y el correo electrónico son obligatorios', true);
+      return;
+    }
+
+    setSubmittingCreate(true);
+    try {
+      const createdUser = await createClient({
+        full_name: createForm.full_name,
+        email: createForm.email,
+        phone: createForm.phone,
+        document_id: createForm.document_id,
+        password: createForm.password
+      });
+
+      if (createForm.plan_id && createdUser?.id) {
+        await assignSubscription(createdUser.id, createForm.plan_id, createForm.start_date);
+        await fetchClients();
+      } else {
+        mostrarAlerta(
+          `Socio "${createForm.full_name.trim()}" registrado con éxito (${createdUser?.document_id || 'Activo'})`,
+          false
+        );
+      }
+
+      setIsCreateModalOpen(false);
+    } catch {
+      // Error ya mostrado en AuthContext / MembershipContext
+    } finally {
+      setSubmittingCreate(false);
+    }
+  };
 
   // Si es Trabajador/Entrenador: SOLO puede ver socios con membresía activa
   const eligibleClients = (clients || []).filter((c) => {
@@ -96,6 +170,18 @@ const Socios = () => {
         badge={isWorker ? 'Padrón de Alumnos Activos' : 'Directorio General'}
         badgeIcon={HiUserGroup}
         badgeColor={isWorker ? 'emerald' : 'indigo'}
+        actions={
+          isAdmin && (
+            <button
+              type="button"
+              onClick={handleOpenCreateModal}
+              className="px-5 py-2.5 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 font-black text-xs shadow-md flex items-center gap-2 cursor-pointer transition-all"
+            >
+              <HiUserAdd className="w-4 h-4" />
+              <span>Registrar Nuevo Socio</span>
+            </button>
+          )
+        }
       />
 
       {/* Banner Informativo si es Entrenador */}
@@ -210,11 +296,11 @@ const Socios = () => {
                       <td className="px-5 py-4 text-xs">
                         <div>
                           <span className="font-bold text-slate-800">
-                            {c.subscription?.plan?.name || (isActive ? 'Plan Activo' : 'Sin Plan')}
+                            {c.planName || c.subscription?.plan?.name || 'Sin Plan'}
                           </span>
-                          {c.expiration_date && (
+                          {(c.expirationDate || c.expiration_date) && (
                             <div className="text-[10px] text-slate-400 mt-0.5">
-                              Vence: {c.expiration_date}
+                              Vence: {c.expirationDate || c.expiration_date}
                             </div>
                           )}
                         </div>
@@ -293,7 +379,205 @@ const Socios = () => {
         )}
       </div>
 
-      {/* 4. ConfirmModal para Activar / Desactivar Socio */}
+      {/* 4. Modal Registrar Nuevo Socio (Solo Super Administrador) */}
+      <Modal
+        isOpen={isCreateModalOpen}
+        onClose={() => !submittingCreate && setIsCreateModalOpen(false)}
+        maxWidth="lg"
+        title="Registrar Nuevo Socio en Recepción"
+        subtitle="Crea la ficha del socio para llevar su membresía, control de acceso y medidas sin que tenga que registrarse por su cuenta."
+        badge="Alta Directa por Administración"
+        badgeColor="indigo"
+      >
+        <form onSubmit={handleCreateClientSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Nombre Completo *
+              </label>
+              <input
+                type="text"
+                placeholder="Ej. Carlos Andrés Gómez"
+                value={createForm.full_name}
+                onChange={(e) => setCreateForm({ ...createForm, full_name: e.target.value })}
+                required
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-600"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Correo Electrónico *
+              </label>
+              <input
+                type="email"
+                placeholder="socio@correo.com"
+                value={createForm.email}
+                onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
+                required
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-600"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Teléfono / WhatsApp (Opcional)
+              </label>
+              <input
+                type="tel"
+                placeholder="Ej. 3001234567"
+                value={createForm.phone}
+                onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-600"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Cédula / Documento (Opcional)
+              </label>
+              <input
+                type="text"
+                placeholder="Dejar vacío para código automático SG-..."
+                value={createForm.document_id}
+                onChange={(e) => setCreateForm({ ...createForm, document_id: e.target.value })}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-600"
+              />
+            </div>
+          </div>
+
+          <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2 leading-relaxed">
+            💡 <strong>Sobre la cédula:</strong> Si la persona prefiere no darla, déjala en blanco y el sistema le asignará un código único (ej. <span className="font-mono font-bold">SG-482910</span>). Su <strong>ficha antropométrica</strong>, rutina y membresía funcionarán exactamente igual.
+          </p>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+              Contraseña Inicial (Opcional)
+            </label>
+            <div className="relative">
+              <input
+                type={showCreatePassword ? 'text' : 'password'}
+                placeholder="Si se deja vacía, se usará su cédula o código SG-... (no pide PIN)"
+                value={createForm.password}
+                onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
+                className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-600"
+              />
+              <button
+                type="button"
+                onClick={() => setShowCreatePassword(!showCreatePassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                {showCreatePassword ? <HiEyeOff className="w-4 h-4" /> : <HiEye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Asignación opcional de Plan de Membresía en un solo paso */}
+          <div className="pt-3 border-t border-slate-100 space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-black text-indigo-700 uppercase">
+                💳 Activar Plan de Membresía Ahora (Opcional)
+              </label>
+              {createForm.plan_id && (
+                <button
+                  type="button"
+                  onClick={() => setCreateForm({ ...createForm, plan_id: '' })}
+                  className="text-[11px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer"
+                >
+                  Quitar selección
+                </button>
+              )}
+            </div>
+
+            {(!plans || plans.length === 0) ? (
+              <p className="text-xs text-slate-400 italic">
+                No hay planes creados todavía. Se registrará el socio y podrás asignarle un plan luego en Planes y Membresías.
+              </p>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
+                  {plans.map((p) => {
+                    const isSelected = createForm.plan_id === p.id.toString();
+                    return (
+                      <div
+                        key={p.id}
+                        onClick={() =>
+                          setCreateForm({
+                            ...createForm,
+                            plan_id: isSelected ? '' : p.id.toString()
+                          })
+                        }
+                        className={`p-3 rounded-2xl border text-left cursor-pointer transition-all ${
+                          isSelected
+                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-indigo-300'
+                        }`}
+                      >
+                        <p className="text-xs font-black truncate">{p.name}</p>
+                        <p
+                          className={`text-sm font-black mt-0.5 ${
+                            isSelected ? 'text-white' : 'text-emerald-600'
+                          }`}
+                        >
+                          ${(p.price || 0).toLocaleString('es-CO')} COP
+                        </p>
+                        <p
+                          className={`text-[10px] font-bold ${
+                            isSelected ? 'text-indigo-100' : 'text-slate-400'
+                          }`}
+                        >
+                          Vigencia: {p.durationDays} {p.durationDays === 1 ? 'día' : 'días'}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {createForm.plan_id && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Fecha de Inicio de la Membresía
+                    </label>
+                    <input
+                      type="date"
+                      value={createForm.start_date}
+                      onChange={(e) => setCreateForm({ ...createForm, start_date: e.target.value })}
+                      required
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-600"
+                    />
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsCreateModalOpen(false)}
+              disabled={submittingCreate}
+              className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={submittingCreate}
+              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition-colors cursor-pointer shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+            >
+              {submittingCreate
+                ? 'Registrando...'
+                : createForm.plan_id
+                ? 'Crear Socio y Activar Membresía'
+                : 'Registrar Socio'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* 5. ConfirmModal para Activar / Desactivar Socio */}
       <ConfirmModal
         isOpen={confirmToggle.isOpen}
         onClose={() => setConfirmToggle({ isOpen: false, clientId: null, clientName: '', currentStatus: true })}

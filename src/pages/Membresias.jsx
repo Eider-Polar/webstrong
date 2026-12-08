@@ -56,12 +56,8 @@ const Membresias = () => {
   const [planName, setPlanName] = useState('');
   const [planPrice, setPlanPrice] = useState('');
   const [planDays, setPlanDays] = useState('30');
-  const [planBadge, setPlanBadge] = useState('Popular');
-  const [planBenefits, setPlanBenefits] = useState([
-    'Acceso ilimitado a instalaciones',
-    'Uso de máquinas y peso libre',
-    'Evaluación antropométrica periódica'
-  ]);
+  const [planBadge, setPlanBadge] = useState('');
+  const [planBenefits, setPlanBenefits] = useState([]);
   const [newBenefitInput, setNewBenefitInput] = useState('');
   const [savingPlan, setSavingPlan] = useState(false);
 
@@ -141,7 +137,8 @@ const Membresias = () => {
       setPlanName('');
       setPlanPrice('');
       setPlanDays('30');
-      setPlanBadge('Popular');
+      setPlanBadge('');
+      setPlanBenefits([]);
     } catch (err) {
       // Error manejado en context
     } finally {

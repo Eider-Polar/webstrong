@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { BRAND_LOGO_URL } from '../constants/brand';
 import useAuth from '../hooks/useAuth';
 import useMembership from '../hooks/useMembership';
 import { PageHeader, UserAvatar } from '../components';
@@ -89,9 +90,11 @@ const MiMembresia = () => {
             {/* Top Bar Carnet */}
             <div className="flex justify-between items-center pb-6 border-b border-white/10">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center font-black text-white text-base backdrop-blur-xs">
-                  S
-                </div>
+                <img
+                  src={BRAND_LOGO_URL}
+                  alt="Logo STRONG GYM"
+                  className="w-9 h-9 rounded-xl object-cover border border-white/20 shadow-xs"
+                />
                 <div>
                   <h3 className="font-black text-sm tracking-widest text-white uppercase">STRONG GYM</h3>
                   <p className="text-[9px] text-indigo-200 tracking-wider">MEMBER CARD</p>

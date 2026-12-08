@@ -54,7 +54,25 @@ export async function suscribirseAlPush() {
     await navigator.serviceWorker.register('/service-worker.js');
     const readyServiceWorker = await navigator.serviceWorker.ready;
     
-    const publicVapidKey = import.meta.env.VITE_PUBLIC_VAPID_KEY || 'BHO0g-GeEpxSdQOmScSstctPideC7I7YnwpfuvYsF_D3kxSudfcNvUudiR_v8mQXNRdydvQZIrZqb7m7lrNvLZI';
+    // Obtener la clave pública VAPID dinámicamente del backend o del entorno
+    let publicVapidKey = import.meta.env.VITE_PUBLIC_VAPID_KEY;
+    if (!publicVapidKey) {
+      try {
+        const { data: vapidRes } = await clienteAxios.get('/push-subscriptions/vapid-public-key');
+        if (vapidRes.success && vapidRes.publicKey) {
+          publicVapidKey = vapidRes.publicKey;
+        }
+      } catch (e) {
+        console.warn('No se pudo obtener VAPID key del backend:', e);
+      }
+    }
+
+    if (!publicVapidKey) {
+      return {
+        success: false,
+        msg: 'El servidor no tiene configuradas las claves VAPID para notificaciones Push.'
+      };
+    }
 
     const subscription = await readyServiceWorker.pushManager.subscribe({
       userVisibleOnly: true,

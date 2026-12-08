@@ -51,7 +51,7 @@ export const AuthProvider = ({ children }) => {
       avatar_url: c.avatar_url,
       active: isSubActive,
       role: c.role,
-      planName: latestSub?.plan?.name || (isSubActive ? 'Plan General' : null),
+      planName: latestSub?.plan?.name || null,
       expirationDate: expirationFormatted,
       rawExpirationDate: latestSub?.end_date || null,
       startDate: latestSub?.start_date || null,
@@ -402,6 +402,30 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const createClient = async (clientData) => {
+    try {
+      const payload = {
+        full_name: clientData.full_name.trim(),
+        email: clientData.email.trim().toLowerCase(),
+        document_id: clientData.document_id?.trim() || '',
+        phone: clientData.phone?.trim() || null,
+        password: clientData.password?.trim() || '',
+        role: 'CLIENT',
+        is_active: true
+      };
+      const { data: res } = await clienteAxios.post('/users', payload);
+      if (res.success) {
+        await fetchClients();
+        return res.data?.user || res.data;
+      }
+      throw new Error(res.msg || 'No se pudo registrar al socio');
+    } catch (error) {
+      const errorMsg = extractErrorMessage(error);
+      mostrarAlerta(errorMsg, true);
+      throw new Error(errorMsg);
+    }
+  };
+
   const createWorker = async (workerData) => {
     try {
       const { data: res } = await clienteAxios.post('/users', {
@@ -527,6 +551,7 @@ export const AuthProvider = ({ children }) => {
         isClient: user?.role === 'CLIENT',
         clients,
         fetchClients,
+        createClient,
         workers,
         fetchWorkers,
         createWorker,

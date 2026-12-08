@@ -1,17 +1,17 @@
 {
-  "name": "Panel Administrativo - Tienda",
-  "short_name": "Mi Tienda",
-  "description": "Panel de Administración de Tiendas, Inventario, Proveedores y Ventas",
+  "name": "STRONG GYM - Centro de Entrenamiento & Fitness",
+  "short_name": "STRONG GYM",
+  "description": "Plataforma de entrenamiento, rutinas semanales, control antropométrico y membresías de STRONG GYM.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0b0f19",
-  "theme_color": "#0b0f19",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "icons": [
     {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "https://res.cloudinary.com/dalwp94xc/image/upload/v1795885350/stronggym/ecommerce/c1i1gj6x4em18mgrwab2.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
       "purpose": "any maskable"
     }
   ]

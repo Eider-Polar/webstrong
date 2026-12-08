@@ -4,6 +4,7 @@ import useAuth from '../hooks/useAuth';
 import useAlerta from '../hooks/useAlerta';
 import { UserAvatar } from '../components';
 import LandingPage from '../pages/LandingPage';
+import { suscribirseAlPush } from '../api';
 
 import {
   HiHome,
@@ -22,15 +23,33 @@ import {
   HiX,
   HiSparkles,
   HiShieldCheck,
-  HiGlobeAlt
+  HiGlobeAlt,
+  HiBell
 } from 'react-icons/hi';
 
 const DashboardLayout = () => {
   const { user, role, logout, isAuthenticated, loading } = useAuth();
-  const { alerta } = useAlerta();
+  const { alerta, mostrarAlerta } = useAlerta();
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [subscribingPush, setSubscribingPush] = useState(false);
+
+  const handleActivarNotificaciones = async () => {
+    setSubscribingPush(true);
+    try {
+      const res = await suscribirseAlPush();
+      if (res.success) {
+        mostrarAlerta(res.msg, false);
+      } else {
+        mostrarAlerta(res.msg || 'No se pudieron activar las notificaciones', true);
+      }
+    } catch (e) {
+      mostrarAlerta('Ocurrió un error al activar notificaciones Push', true);
+    } finally {
+      setSubscribingPush(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -219,13 +238,14 @@ const DashboardLayout = () => {
         >
           {/* Logo & Header */}
           <div className="h-20 flex items-center justify-between px-6 border-b border-slate-200">
-            <Link to="/" className="flex items-center gap-3 group">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center shadow-md shadow-indigo-200 group-hover:scale-105 transition-transform">
-                <span className="text-xl font-black text-white">S</span>
-              </div>
+            <Link to="/" className="flex items-center group">
               <div className="flex flex-col">
-                <span className="font-black text-lg tracking-wider text-slate-900">STRONG GYM</span>
-                <span className="text-[10px] uppercase font-bold tracking-widest text-indigo-600">Fitness Center</span>
+                <span className="font-black text-xl tracking-wider text-slate-900 group-hover:text-indigo-600 transition-colors leading-none">
+                  STRONG GYM
+                </span>
+                <span className="text-[10px] uppercase font-bold tracking-widest text-indigo-600 mt-1">
+                  Fitness Center
+                </span>
               </div>
             </Link>
 
@@ -315,6 +335,19 @@ const DashboardLayout = () => {
             </div>
 
             <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleActivarNotificaciones}
+                disabled={subscribingPush}
+                title="Activar notificaciones Push en este equipo"
+                className="p-2.5 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-600 transition-all cursor-pointer border border-slate-200 relative group flex items-center gap-1.5 text-xs font-bold"
+              >
+                <HiBell className={`w-5 h-5 ${subscribingPush ? 'animate-bounce text-indigo-600' : ''}`} />
+                <span className="hidden xl:inline">
+                  {subscribingPush ? 'Activando...' : 'Activar Alertas'}
+                </span>
+              </button>
+
               <span className={`px-2.5 py-1 text-xs font-bold rounded-lg border ${roleBadge.bg}`}>
                 {roleBadge.label}
               </span>

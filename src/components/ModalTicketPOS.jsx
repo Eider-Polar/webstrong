@@ -1,5 +1,6 @@
 import React from 'react';
 import Modal from './Modal';
+import { BRAND_LOGO_URL } from '../constants/brand';
 import { HiPrinter, HiShare } from 'react-icons/hi';
 import { FaWhatsapp } from 'react-icons/fa';
 
@@ -100,6 +101,11 @@ const ModalTicketPOS = ({ isOpen, onClose, ventaData }) => {
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 font-mono text-xs text-slate-800 space-y-4 print:p-0 print:border-none">
         {/* Cabecera Ticket */}
         <div className="text-center border-b border-slate-200/80 pb-3">
+          <img
+            src={BRAND_LOGO_URL}
+            alt="Logo STRONG GYM"
+            className="w-12 h-12 rounded-xl object-cover mx-auto mb-1.5 border border-slate-200"
+          />
           <h2 className="text-base font-black tracking-tight text-slate-900">
             STRONG GYM
           </h2>

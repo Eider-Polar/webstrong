@@ -1,7 +1,7 @@
 export const DEFAULT_LEGAL_CONFIG = {
   companyName: 'STRONG GYM S.A.S.',
   tradeName: 'STRONG GYM',
-  nit: '901.000.000-1',
+  nit: '',
   email: 'esamyrd@gmail.com',
   supportEmail: 'esamyrd@gmail.com',
   phone: '+57 300 123 4567',
@@ -23,7 +23,7 @@ export const buildLegalDocuments = (cfg = DEFAULT_LEGAL_CONFIG) => ({
     sections: [
       {
         heading: '1. Responsable del Tratamiento de Datos',
-        body: `${cfg.companyName} (en adelante "${cfg.tradeName}"), identificada con NIT ${cfg.nit}, con domicilio en ${cfg.address} y correo electrónico oficial para notificaciones legales ${cfg.email}, actúa como Responsable del Tratamiento de los Datos Personales recolectados en esta plataforma, en cumplimiento de la Ley Estatutaria 1581 de 2012, el Decreto 1377 de 2013 (Habeas Data) y normas concordantes.`
+        body: `${cfg.companyName} (en adelante "${cfg.tradeName}")${cfg.nit ? `, identificada con NIT ${cfg.nit}` : ''}, con domicilio en ${cfg.address} y correo electrónico oficial para notificaciones legales ${cfg.email}, actúa como Responsable del Tratamiento de los Datos Personales recolectados en esta plataforma, en cumplimiento de la Ley Estatutaria 1581 de 2012, el Decreto 1377 de 2013 (Habeas Data) y normas concordantes.`
       },
       {
         heading: '2. Qué Datos Personales Recopilamos',
@@ -102,7 +102,7 @@ export const buildLegalDocuments = (cfg = DEFAULT_LEGAL_CONFIG) => ({
     sections: [
       {
         heading: '1. Datos Identificativos del Responsable Legal',
-        body: `En cumplimiento de las normas de comercio electrónico y protección al consumidor (Ley 527 de 1999 y Ley 1480 de 2011), se informa a los usuarios los datos del titular legal de esta plataforma:\n\n• Titular / Razón Social: ${cfg.companyName}\n• Nombre Comercial: ${cfg.tradeName}\n• Identificación Fiscal (NIT): ${cfg.nit}\n• Domicilio: ${cfg.address}\n• Correo Oficial para Notificaciones Legales: ${cfg.email}\n• Teléfono de Contacto: ${cfg.phone}`
+        body: `En cumplimiento de las normas de comercio electrónico y protección al consumidor (Ley 527 de 1999 y Ley 1480 de 2011), se informa a los usuarios los datos del titular legal de esta plataforma:\n\n• Titular / Razón Social: ${cfg.companyName}\n• Nombre Comercial: ${cfg.tradeName}${cfg.nit ? `\n• Identificación Fiscal (NIT): ${cfg.nit}` : ''}\n• Domicilio: ${cfg.address}\n• Correo Oficial para Notificaciones Legales: ${cfg.email}\n• Teléfono de Contacto: ${cfg.phone}`
       },
       {
         heading: '2. Canal Oficial para Notificaciones Legales',

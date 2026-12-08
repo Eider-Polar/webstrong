@@ -61,7 +61,7 @@ const LegalModal = ({
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
           <div>
             <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600">
-              {legalConfig.companyName} • NIT {legalConfig.nit}
+              {legalConfig.companyName}{legalConfig.nit ? ` • NIT ${legalConfig.nit}` : ''}
             </span>
             <h3 className="text-lg font-black text-slate-900 mt-0.5">
               {currentDoc.title}

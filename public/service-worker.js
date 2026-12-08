@@ -1,5 +1,5 @@
 self.addEventListener('push', (event) => {
-  let data = { title: 'Alerta de Tienda', body: 'Tienes una nueva notificación.' };
+  let data = { title: 'STRONG GYM', body: 'Tienes una nueva notificación de tu entrenamiento.' };
   if (event.data) {
     try {
       data = event.data.json();
@@ -9,9 +9,9 @@ self.addEventListener('push', (event) => {
   }
 
   const options = {
-    body: data.mensaje || data.body || 'Alerta de stock o proveedor en tienda',
-    icon: '/favicon.svg',
-    badge: '/favicon.svg',
+    body: data.mensaje || data.body || 'Alerta de entrenamiento o membresía en STRONG GYM',
+    icon: data.icon || 'https://res.cloudinary.com/dalwp94xc/image/upload/v1795885350/stronggym/ecommerce/c1i1gj6x4em18mgrwab2.jpg',
+    badge: data.badge || 'https://res.cloudinary.com/dalwp94xc/image/upload/v1795885350/stronggym/ecommerce/c1i1gj6x4em18mgrwab2.jpg',
     vibrate: [100, 50, 100],
     data: {
       url: data.url || '/'
@@ -19,7 +19,7 @@ self.addEventListener('push', (event) => {
   };
 
   event.waitUntil(
-    self.registration.showNotification(data.titulo || data.title || 'Alerta de Tienda', options)
+    self.registration.showNotification(data.titulo || data.title || 'STRONG GYM', options)
   );
 });
 
