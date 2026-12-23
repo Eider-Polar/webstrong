@@ -25,14 +25,27 @@ import {
 } from 'react-icons/hi';
 import { FaWhatsapp } from 'react-icons/fa';
 import { openWhatsAppMessage } from '../utils/whatsapp';
+import clienteAxios from '../config/clienteAxios';
 
 const CATEGORIES = ['Todos', 'Ropa Hombre', 'Ropa Mujer', 'Accesorios', 'Suplementos'];
 const DEFAULT_PRODUCT_IMG = 'https://images.unsplash.com/photo-1584735935682-2f2b69dff9d2?q=80&w=600';
-const DEFAULT_WHATSAPP_NUMBER = '573001234567';
+const FALLBACK_WHATSAPP_NUMBER = import.meta.env.VITE_WHATSAPP_NUMBER || '573001234567';
 
 const Tienda = () => {
   const { isAdmin } = useAuth();
   const { mostrarAlerta } = useAlerta();
+  const [DEFAULT_WHATSAPP_NUMBER, setOfficialWhatsApp] = useState(FALLBACK_WHATSAPP_NUMBER);
+
+  useEffect(() => {
+    clienteAxios
+      .get('/settings/schedule')
+      .then(({ data: res }) => {
+        if (res?.success && res?.data?.whatsappNumber) {
+          setOfficialWhatsApp(res.data.whatsappNumber);
+        }
+      })
+      .catch(() => {});
+  }, []);
   const {
     products,
     loading,

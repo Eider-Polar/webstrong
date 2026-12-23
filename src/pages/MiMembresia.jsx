@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BRAND_LOGO_URL } from '../constants/brand';
 import { openWhatsAppMessage } from '../utils/whatsapp';
+import clienteAxios from '../config/clienteAxios';
 import useAuth from '../hooks/useAuth';
 import useMembership from '../hooks/useMembership';
 import { PageHeader, UserAvatar } from '../components';
@@ -64,12 +65,25 @@ const MiMembresia = () => {
   };
 
   const status = getStatusInfo();
+  const [officialWhatsApp, setOfficialWhatsApp] = useState(
+    import.meta.env.VITE_WHATSAPP_NUMBER || '573001234567'
+  );
+
+  useEffect(() => {
+    clienteAxios
+      .get('/settings/schedule')
+      .then(({ data: res }) => {
+        if (res?.success && res?.data?.whatsappNumber) {
+          setOfficialWhatsApp(res.data.whatsappNumber);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleRenewWhatsApp = (plan) => {
-    const phone = import.meta.env.VITE_WHATSAPP_NUMBER || '573001234567';
     const planName = plan?.name || 'Membresía Strong Gym';
     const msg = `Hola STRONG GYM, soy ${user?.full_name || 'Socio'} (Doc: ${user?.document_id || ''}). Deseo renovar/adquirir el plan *${planName}*. ¿Cuáles son los medios de pago disponibles?`;
-    openWhatsAppMessage(msg, phone);
+    openWhatsAppMessage(msg, officialWhatsApp);
   };
 
   return (

@@ -128,8 +128,13 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
     )
     .slice(0, 8);
 
-  const openWhatsApp = (text, customPhone = DEFAULT_WHATSAPP) => {
-    openWhatsAppMessage(text, customPhone || DEFAULT_WHATSAPP);
+  const officialWhatsApp =
+    gymSchedule?.whatsappNumber ||
+    (legalConfig?.phone ? String(legalConfig.phone).replace(/[^0-9]/g, '') : '') ||
+    DEFAULT_WHATSAPP;
+
+  const openWhatsApp = (text, customPhone) => {
+    openWhatsAppMessage(text, customPhone || officialWhatsApp);
   };
 
   const openLegal = (tab) => {

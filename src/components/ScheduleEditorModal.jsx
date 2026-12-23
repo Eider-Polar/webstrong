@@ -7,6 +7,7 @@ import { HiPlus, HiTrash, HiCheck, HiClock } from 'react-icons/hi';
 export const DEFAULT_GYM_SCHEDULE = {
   badge: 'Horarios de Atención',
   title: '🕒 Entrena en tu Horario Ideal',
+  whatsappNumber: import.meta.env.VITE_WHATSAPP_NUMBER || '573001234567',
   items: [
     { label: 'Lunes a Viernes', hours: '5:00 AM – 10:00 PM' },
     { label: 'Sábados', hours: '6:00 AM – 6:00 PM' },
@@ -18,6 +19,7 @@ const ScheduleEditorModal = ({ isOpen, onClose, initialSchedule, onSaved }) => {
   const { mostrarAlerta } = useAlerta();
   const [badge, setBadge] = useState(DEFAULT_GYM_SCHEDULE.badge);
   const [title, setTitle] = useState(DEFAULT_GYM_SCHEDULE.title);
+  const [whatsappNumber, setWhatsappNumber] = useState(DEFAULT_GYM_SCHEDULE.whatsappNumber);
   const [items, setItems] = useState(DEFAULT_GYM_SCHEDULE.items);
   const [saving, setSaving] = useState(false);
 
@@ -27,6 +29,9 @@ const ScheduleEditorModal = ({ isOpen, onClose, initialSchedule, onSaved }) => {
     const applyData = (src) => {
       setBadge(src?.badge || DEFAULT_GYM_SCHEDULE.badge);
       setTitle(src?.title || DEFAULT_GYM_SCHEDULE.title);
+      setWhatsappNumber(
+        src?.whatsappNumber || DEFAULT_GYM_SCHEDULE.whatsappNumber
+      );
       setItems(
         Array.isArray(src?.items) && src.items.length > 0
           ? src.items.map((it) => ({ label: it.label || '', hours: it.hours || '' }))
@@ -83,11 +88,12 @@ const ScheduleEditorModal = ({ isOpen, onClose, initialSchedule, onSaved }) => {
       const { data: res } = await clienteAxios.put('/settings/schedule', {
         badge: badge.trim() || DEFAULT_GYM_SCHEDULE.badge,
         title: title.trim() || DEFAULT_GYM_SCHEDULE.title,
+        whatsappNumber: whatsappNumber.replace(/[^0-9]/g, '') || DEFAULT_GYM_SCHEDULE.whatsappNumber,
         items: cleanItems
       });
 
       if (res?.success && res?.data) {
-        mostrarAlerta('Horarios de atención actualizados exitosamente', false);
+        mostrarAlerta('Horarios y WhatsApp oficial actualizados exitosamente', false);
         if (onSaved) onSaved(res.data);
         onClose();
       }
@@ -104,13 +110,31 @@ const ScheduleEditorModal = ({ isOpen, onClose, initialSchedule, onSaved }) => {
       isOpen={isOpen}
       onClose={onClose}
       maxWidth="lg"
-      title="Editar Horarios de Atención"
-      subtitle="Personaliza el título y las franjas horarias que ven todos los visitantes y socios en la página de inicio."
+      title="Editar Horarios y WhatsApp Oficial"
+      subtitle="Personaliza los horarios de atención y el número de WhatsApp al que llegan las consultas de planes, membresías y tienda."
       badge="Super Administrador"
       badgeIcon={HiClock}
       badgeColor="indigo"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+            WhatsApp Oficial de Recepción / Ventas (con indicativo de país, ej. 573001234567) *
+          </label>
+          <input
+            type="tel"
+            inputMode="numeric"
+            placeholder="573001234567"
+            value={whatsappNumber}
+            onChange={(e) => setWhatsappNumber(e.target.value.replace(/[^0-9+]/g, ''))}
+            required
+            className="w-full px-3.5 py-2.5 bg-emerald-50/60 border border-emerald-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:bg-white focus:border-emerald-600"
+          />
+          <p className="text-[11px] text-slate-500 mt-1">
+            Todos los botones de WhatsApp (Planes, Contacto, Renovación de Membresía y Tienda por defecto) enviarán los mensajes a este número.
+          </p>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
