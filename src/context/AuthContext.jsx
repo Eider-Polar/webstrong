@@ -212,7 +212,6 @@ export const AuthProvider = ({ children }) => {
   };
 
   const login = async (email, password) => {
-    setLoading(true);
     try {
       const { data: res } = await clienteAxios.post('/users/login', {
         email: email.trim(),
@@ -259,20 +258,17 @@ export const AuthProvider = ({ children }) => {
       const errorMsg = extractErrorMessage(error);
       mostrarAlerta(errorMsg, true);
       return { success: false, error: errorMsg };
-    } finally {
-      setLoading(false);
     }
   };
 
   const register = async (userData) => {
-    setLoading(true);
     try {
       const { data: res } = await clienteAxios.post('/users/register', userData);
       if (res.success && res.data) {
         const { user: newUser, token: jwtToken, requireVerification, message } = res.data;
         
         if (requireVerification) {
-          mostrarAlerta(message || 'Te enviamos un código PIN de 6 dígitos a tu correo', false);
+          mostrarAlerta(message || 'Te enviamos un código PIN de 5 dígitos a tu correo', false);
           return { success: true, requireVerification: true, email: newUser.email, user: newUser };
         }
 
@@ -291,13 +287,10 @@ export const AuthProvider = ({ children }) => {
       const errorMsg = extractErrorMessage(error);
       mostrarAlerta(errorMsg, true);
       return { success: false, error: errorMsg };
-    } finally {
-      setLoading(false);
     }
   };
 
   const verifyEmail = async (emailOrCode, maybeCode) => {
-    setLoading(true);
     try {
       let email = null;
       let code = null;
@@ -334,8 +327,6 @@ export const AuthProvider = ({ children }) => {
       const errorMsg = extractErrorMessage(error);
       mostrarAlerta(errorMsg, true);
       return { success: false, error: errorMsg };
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -357,13 +348,12 @@ export const AuthProvider = ({ children }) => {
   };
 
   const forgotPassword = async (email) => {
-    setLoading(true);
     try {
       const { data: res } = await clienteAxios.post('/users/forgot-password', {
         email: email.trim().toLowerCase()
       });
       if (res.success) {
-        mostrarAlerta(res.data?.message || 'Código de recuperación enviado', false);
+        mostrarAlerta(res.data?.message || 'Código de 6 dígitos enviado a tu correo', false);
         return { success: true, message: res.data?.message };
       }
       throw new Error(res.msg || 'No se pudo solicitar la recuperación');
@@ -371,13 +361,10 @@ export const AuthProvider = ({ children }) => {
       const errorMsg = extractErrorMessage(error);
       mostrarAlerta(errorMsg, true);
       return { success: false, error: errorMsg };
-    } finally {
-      setLoading(false);
     }
   };
 
   const resetPassword = async (code, newPassword, email = null) => {
-    setLoading(true);
     try {
       const payload = {
         code: code.toString().trim(),
@@ -397,8 +384,6 @@ export const AuthProvider = ({ children }) => {
       const errorMsg = extractErrorMessage(error);
       mostrarAlerta(errorMsg, true);
       return { success: false, error: errorMsg };
-    } finally {
-      setLoading(false);
     }
   };
 

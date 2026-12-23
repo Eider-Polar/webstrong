@@ -162,22 +162,19 @@ const Login = () => {
     }
   };
 
-  // Manejo de verificación del código PIN de 5 dígitos (sin preguntar ni requerir correo)
+  // Manejo de verificación del código PIN de 5 dígitos (solo activación de cuentas nuevas)
   const handleVerifySubmit = async (e) => {
     e.preventDefault();
     const cleanCode = verificationCode.trim();
-    if (!cleanCode || (cleanCode.length !== 5 && cleanCode.length !== 6)) {
-      mostrarAlerta('Por favor ingresa el código numérico de 5 dígitos', true);
+    if (!cleanCode || cleanCode.length !== 5) {
+      mostrarAlerta('Por favor ingresa el código numérico de 5 dígitos para activar tu cuenta', true);
       return;
     }
 
     setLoading(true);
     try {
-      // Se envía únicamente el código sin requerir ni pedir correo
-      const res = await verifyEmail(cleanCode);
-      if (res && res.success) {
-        mostrarAlerta('¡Cuenta activada y verificada exitosamente!', false);
-      }
+      const targetEmail = (pendingEmail || email).trim();
+      await verifyEmail(targetEmail || null, cleanCode);
     } catch (err) {
       console.error('Error al verificar código PIN:', err);
     } finally {
@@ -251,8 +248,9 @@ const Login = () => {
     try {
       const res = await resetPassword(cleanCode, newPassword, targetEmail);
       if (res && res.success) {
-        mostrarAlerta('Contraseña cambiada con éxito. Ya puedes iniciar sesión.', false);
         setPassword('');
+        setNewPassword('');
+        setConfirmNewPassword('');
         setVerificationCode('');
         setMode('login');
       }
@@ -417,13 +415,30 @@ const Login = () => {
               <HiKey className="w-4 h-4" />
             </div>
             <p className="text-xs text-amber-900 font-medium">
-              Ingresa el código de 6 dígitos enviado a <strong className="font-bold">{pendingEmail || email}</strong> y define tu nueva contraseña.
+              Ingresa el código PIN de <strong>6 dígitos</strong> enviado a tu correo y define tu nueva contraseña.
             </p>
           </div>
 
           <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Correo Electrónico de la Cuenta *
+            </label>
+            <input
+              type="email"
+              placeholder="usuario@stronggym.com"
+              value={pendingEmail || email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setPendingEmail(e.target.value);
+              }}
+              required
+              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:bg-white focus:border-indigo-600 transition-all"
+            />
+          </div>
+
+          <div>
             <label className="block text-xs font-bold text-slate-700 text-center uppercase tracking-wider mb-1.5">
-              Código de 6 Dígitos *
+              Código de Recuperación (6 Dígitos) *
             </label>
             <input
               type="text"
@@ -527,8 +542,20 @@ const Login = () => {
 
           <button
             type="button"
+            onClick={() => {
+              setPendingEmail(email.trim());
+              setVerificationCode('');
+              setMode('reset');
+            }}
+            className="w-full text-center text-xs text-indigo-600 hover:text-indigo-800 font-bold pt-1 cursor-pointer underline"
+          >
+            ¿Ya tienes el código de recuperación de 6 dígitos? Ingresarlo aquí
+          </button>
+
+          <button
+            type="button"
             onClick={() => setMode('login')}
-            className="w-full text-center text-xs text-slate-500 hover:text-slate-900 font-bold pt-2 cursor-pointer"
+            className="w-full text-center text-xs text-slate-500 hover:text-slate-900 font-bold pt-1 cursor-pointer"
           >
             ← Volver al inicio de sesión
           </button>
@@ -679,18 +706,19 @@ const Login = () => {
             )}
           </button>
 
-          {/* Enlace directo para usuarios que ya tienen un código PIN pendiente */}
+          {/* Enlace directo solo para cuentas nuevas recién registradas con PIN de 5 dígitos */}
           {mode === 'login' && (
             <div className="pt-3 border-t border-slate-100 text-center">
               <button
                 type="button"
                 onClick={() => {
                   setPendingEmail(email.trim());
+                  setVerificationCode('');
                   setMode('verify');
                 }}
                 className="text-xs font-bold text-slate-500 hover:text-indigo-600 transition-colors cursor-pointer"
               >
-                ¿Ya te registraste y tienes un código PIN? <span className="text-indigo-600 underline">Activar cuenta</span>
+                ¿Te registraste y tienes tu PIN de 5 dígitos? <span className="text-indigo-600 underline">Activar cuenta nueva</span>
               </button>
             </div>
           )}
