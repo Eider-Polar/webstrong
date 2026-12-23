@@ -173,11 +173,11 @@ export const PosProvider = ({ children }) => {
     }
   };
 
-  const processSale = async (cartItems, clientId = null) => {
+  const processSale = async (cartItems, clientId = null, paymentMethod = 'CASH') => {
     try {
       const payload = {
         client_id: clientId,
-        payment_method: 'CASH',
+        payment_method: (paymentMethod || 'CASH').toUpperCase(),
         items: cartItems.map(item => ({
           product_id: item.id,
           quantity: item.quantity

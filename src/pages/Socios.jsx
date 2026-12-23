@@ -53,8 +53,14 @@ const Socios = () => {
     isOpen: false,
     clientId: null,
     clientName: '',
-    currentStatus: true
+    currentStatus: true,
+    hasActiveSubscription: false,
+    accountIsActive: true
   });
+  const [activatePlanId, setActivatePlanId] = useState('');
+  const [activateStartDate, setActivateStartDate] = useState(
+    new Date().toISOString().split('T')[0]
+  );
   const [toggling, setToggling] = useState(false);
 
   useEffect(() => {
@@ -140,17 +146,65 @@ const Socios = () => {
     return name.includes(q) || doc.includes(q) || email.includes(q) || phone.includes(q);
   });
 
-  const handleToggleActiveSubmit = async () => {
+  const handleOpenToggleModal = (clientObj) => {
+    const isCurrentlyActive = clientObj.active !== false;
+    const defaultPlan = plans && plans.length > 0 ? plans[0].id.toString() : '';
+    setActivatePlanId(defaultPlan);
+    setActivateStartDate(new Date().toISOString().split('T')[0]);
+    setConfirmToggle({
+      isOpen: true,
+      clientId: clientObj.id,
+      clientName: clientObj.name || clientObj.full_name || 'el socio',
+      currentStatus: isCurrentlyActive,
+      hasActiveSubscription: Boolean(clientObj.hasActiveSubscription),
+      accountIsActive: clientObj.is_active !== false
+    });
+  };
+
+  const handleToggleActiveSubmit = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
     if (!isAdmin || !confirmToggle.clientId) return;
+
+    // Si estamos activando un socio que NO tiene membresía activa, exigir selección de plan
+    const needsMembershipToActivate =
+      !confirmToggle.currentStatus && !confirmToggle.hasActiveSubscription;
+
+    if (needsMembershipToActivate && !activatePlanId) {
+      mostrarAlerta('Selecciona un plan de membresía para activar al socio', true);
+      return;
+    }
+
     setToggling(true);
     try {
       const newStatus = !confirmToggle.currentStatus;
-      await clienteAxios.put(`/users/${confirmToggle.clientId}`, { is_active: newStatus });
-      mostrarAlerta(`Socio ${newStatus ? 'activado' : 'desactivado'} con éxito`, false);
-      setConfirmToggle({ isOpen: false, clientId: null, clientName: '', currentStatus: true });
+
+      if (!newStatus) {
+        // Desactivar / suspender acceso del socio
+        await clienteAxios.put(`/users/${confirmToggle.clientId}`, { is_active: false });
+        mostrarAlerta(`Acceso de "${confirmToggle.clientName}" desactivado con éxito`, false);
+      } else if (needsMembershipToActivate) {
+        // Activar cuenta + asignar membresía para que quede realmente Activo
+        if (!confirmToggle.accountIsActive) {
+          await clienteAxios.put(`/users/${confirmToggle.clientId}`, { is_active: true });
+        }
+        await assignSubscription(confirmToggle.clientId, activatePlanId, activateStartDate);
+      } else {
+        // Ya tenía membresía vigente pero su cuenta estaba suspendida -> reactivar cuenta
+        await clienteAxios.put(`/users/${confirmToggle.clientId}`, { is_active: true });
+        mostrarAlerta(`Socio "${confirmToggle.clientName}" reactivado con éxito`, false);
+      }
+
+      setConfirmToggle({
+        isOpen: false,
+        clientId: null,
+        clientName: '',
+        currentStatus: true,
+        hasActiveSubscription: false,
+        accountIsActive: true
+      });
       await fetchClients();
     } catch (err) {
-      const msg = err.response?.data?.msg || 'Error al cambiar estado del socio';
+      const msg = err.response?.data?.msg || err.message || 'Error al cambiar estado del socio';
       mostrarAlerta(msg, true);
     } finally {
       setToggling(false);
@@ -308,7 +362,13 @@ const Socios = () => {
 
                       {/* Estado con StatusBadge */}
                       <td className="px-5 py-4 text-xs">
-                        <StatusBadge status={isActive ? 'ACTIVE' : 'inactivo'} />
+                        {isActive ? (
+                          <StatusBadge status="ACTIVE" label="Activo" />
+                        ) : c.is_active === false ? (
+                          <StatusBadge status="PAUSED" label="Suspendido" />
+                        ) : (
+                          <StatusBadge status="inactivo" label="Sin Membresía" />
+                        )}
                       </td>
 
                       {/* Acciones */}
@@ -347,18 +407,11 @@ const Socios = () => {
                             <span>Ficha Antropométrica</span>
                           </button>
 
-                          {/* Botón Activar / Desactivar (Solo Admin con ConfirmModal) */}
+                          {/* Botón Activar / Desactivar (Solo Admin) */}
                           {isAdmin && (
                             <button
                               type="button"
-                              onClick={() =>
-                                setConfirmToggle({
-                                  isOpen: true,
-                                  clientId: c.id,
-                                  clientName: c.name || c.full_name || 'el socio',
-                                  currentStatus: isActive
-                                })
-                              }
+                              onClick={() => handleOpenToggleModal(c)}
                               className={`px-3 py-1.5 rounded-lg font-bold text-xs cursor-pointer transition-colors ${
                                 isActive
                                   ? 'bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700'
@@ -577,21 +630,138 @@ const Socios = () => {
         </form>
       </Modal>
 
-      {/* 5. ConfirmModal para Activar / Desactivar Socio */}
-      <ConfirmModal
-        isOpen={confirmToggle.isOpen}
-        onClose={() => setConfirmToggle({ isOpen: false, clientId: null, clientName: '', currentStatus: true })}
-        onConfirm={handleToggleActiveSubmit}
-        title={confirmToggle.currentStatus ? '¿Desactivar acceso al socio?' : '¿Activar socio?'}
-        message={
-          confirmToggle.currentStatus
-            ? `¿Deseas revocar el acceso a "${confirmToggle.clientName}"? No podrá ingresar al gimnasio ni registrar entrenamientos.`
-            : `¿Deseas reactivar el acceso de "${confirmToggle.clientName}" en la plataforma?`
-        }
-        confirmText={confirmToggle.currentStatus ? 'Desactivar' : 'Activar'}
-        type={confirmToggle.currentStatus ? 'danger' : 'success'}
-        loading={toggling}
-      />
+      {/* 5. Modal para Activar (con asignación de plan si no tiene membresía) o Desactivar Socio */}
+      {confirmToggle.isOpen && !confirmToggle.currentStatus && !confirmToggle.hasActiveSubscription ? (
+        <Modal
+          isOpen={confirmToggle.isOpen}
+          onClose={() =>
+            setConfirmToggle({
+              isOpen: false,
+              clientId: null,
+              clientName: '',
+              currentStatus: true,
+              hasActiveSubscription: false,
+              accountIsActive: true
+            })
+          }
+          maxWidth="md"
+          title={`Activar Socio: ${confirmToggle.clientName}`}
+          subtitle="Para que el socio pase a estado Activo, selecciona el plan de membresía que va a iniciar."
+          badge="Activación de Socio"
+          badgeColor="emerald"
+        >
+          {plans.length === 0 ? (
+            <div className="space-y-4 text-center py-4">
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Aún no hay planes de membresía creados en el gimnasio. Crea primero un plan (ej. Mensualidad) para poder activar socios.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/membresias')}
+                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs cursor-pointer"
+              >
+                Ir a Crear Planes de Membresía
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleToggleActiveSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                  Selecciona el Plan a Activar *
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                  {plans.map((p) => {
+                    const selected = activatePlanId === p.id.toString();
+                    return (
+                      <div
+                        key={p.id}
+                        onClick={() => setActivatePlanId(p.id.toString())}
+                        className={`p-3 rounded-2xl border text-left cursor-pointer transition-all ${
+                          selected
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-emerald-400'
+                        }`}
+                      >
+                        <p className="text-xs font-black truncate">{p.name}</p>
+                        <p className={`text-sm font-black mt-0.5 ${selected ? 'text-white' : 'text-emerald-600'}`}>
+                          ${(p.price || 0).toLocaleString('es-CO')} COP
+                        </p>
+                        <p className={`text-[10px] font-bold ${selected ? 'text-emerald-100' : 'text-slate-400'}`}>
+                          Vigencia: {p.durationDays} {p.durationDays === 1 ? 'día' : 'días'}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Fecha de Inicio
+                </label>
+                <input
+                  type="date"
+                  value={activateStartDate}
+                  onChange={(e) => setActivateStartDate(e.target.value)}
+                  required
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:bg-white focus:border-emerald-600"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setConfirmToggle({
+                      isOpen: false,
+                      clientId: null,
+                      clientName: '',
+                      currentStatus: true,
+                      hasActiveSubscription: false,
+                      accountIsActive: true
+                    })
+                  }
+                  disabled={toggling}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={toggling || !activatePlanId}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer shadow-sm disabled:opacity-50"
+                >
+                  {toggling ? 'Activando...' : 'Confirmar y Activar Socio'}
+                </button>
+              </div>
+            </form>
+          )}
+        </Modal>
+      ) : (
+        <ConfirmModal
+          isOpen={confirmToggle.isOpen}
+          onClose={() =>
+            setConfirmToggle({
+              isOpen: false,
+              clientId: null,
+              clientName: '',
+              currentStatus: true,
+              hasActiveSubscription: false,
+              accountIsActive: true
+            })
+          }
+          onConfirm={handleToggleActiveSubmit}
+          title={confirmToggle.currentStatus ? '¿Desactivar acceso al socio?' : '¿Reactivar acceso al socio?'}
+          message={
+            confirmToggle.currentStatus
+              ? `¿Deseas suspender el acceso de "${confirmToggle.clientName}"? No podrá ingresar al gimnasio ni iniciar sesión hasta que lo reactives.`
+              : `¿Deseas reactivar el acceso de "${confirmToggle.clientName}"? Su membresía vigente volverá a quedar habilitada.`
+          }
+          confirmText={confirmToggle.currentStatus ? 'Desactivar' : 'Reactivar Socio'}
+          type={confirmToggle.currentStatus ? 'danger' : 'success'}
+          loading={toggling}
+        />
+      )}
     </div>
   );
 };

@@ -1,7 +1,8 @@
 import React from 'react';
 import Modal from './Modal';
 import { BRAND_LOGO_URL } from '../constants/brand';
-import { HiPrinter, HiShare } from 'react-icons/hi';
+import { openWhatsAppMessage } from '../utils/whatsapp';
+import { HiPrinter } from 'react-icons/hi';
 import { FaWhatsapp } from 'react-icons/fa';
 
 /**
@@ -32,12 +33,12 @@ const ModalTicketPOS = ({ isOpen, onClose, ventaData }) => {
   };
 
   const handleShareWhatsApp = () => {
-    let msg = `🏋️‍♂️ *COMPROBANTE DE COMPRA - STRONG GYM*\n`;
+    let msg = `*COMPROBANTE DE COMPRA - STRONG GYM*\n`;
     msg += `━━━━━━━━━━━━━━━━━━━━\n`;
-    msg += `🧾 *N° Ticket:* ${ticketId}\n`;
-    msg += `📅 *Fecha:* ${fechaStr}\n`;
-    msg += `👤 *Cliente:* ${clienteNombre}\n`;
-    msg += `💼 *Atendido por:* ${vendedor}\n`;
+    msg += `• *N° Ticket:* ${ticketId}\n`;
+    msg += `• *Fecha:* ${fechaStr}\n`;
+    msg += `• *Cliente:* ${clienteNombre}\n`;
+    msg += `• *Atendido por:* ${vendedor}\n`;
     msg += `━━━━━━━━━━━━━━━━━━━━\n`;
     msg += `*DETALLE DE PRODUCTOS:*\n`;
 
@@ -49,11 +50,11 @@ const ModalTicketPOS = ({ isOpen, onClose, ventaData }) => {
     });
 
     msg += `━━━━━━━━━━━━━━━━━━━━\n`;
-    msg += `💰 *TOTAL PAGADO:* ${formatCurrency(totalVenta)}\n`;
+    msg += `▸ *TOTAL PAGADO:* ${formatCurrency(totalVenta)}\n`;
     msg += `━━━━━━━━━━━━━━━━━━━━\n`;
-    msg += `💪 _¡Gracias por entrenar con nosotros en STRONG GYM!_`;
+    msg += `_¡Gracias por entrenar con nosotros en STRONG GYM!_`;
 
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    openWhatsAppMessage(msg);
   };
 
   return (

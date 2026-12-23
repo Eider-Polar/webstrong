@@ -6,6 +6,7 @@ import usePos from '../hooks/usePos';
 import useMembership from '../hooks/useMembership';
 import useCommunication from '../hooks/useCommunication';
 import LegalModal from '../components/legal/LegalModal';
+import ScheduleEditorModal, { DEFAULT_GYM_SCHEDULE } from '../components/ScheduleEditorModal';
 import clienteAxios from '../config/clienteAxios';
 import { DEFAULT_LEGAL_CONFIG } from '../constants/legalTexts';
 import {
@@ -20,9 +21,11 @@ import {
   HiShieldCheck,
   HiArrowRight,
   HiUserGroup,
-  HiSparkles
+  HiSparkles,
+  HiPencilAlt
 } from 'react-icons/hi';
 import { FaWhatsapp } from 'react-icons/fa';
+import { openWhatsAppMessage } from '../utils/whatsapp';
 
 const DEFAULT_WHATSAPP = import.meta.env.VITE_WHATSAPP_NUMBER || '573001234567';
 
@@ -72,7 +75,7 @@ const GYM_SERVICES = [
 ];
 
 const LandingPage = ({ embedded = false, onOpenCookies }) => {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, isAdmin } = useAuth();
   const { products: storeProducts, fetchEcommerceProducts } = useEcommerce();
   const { products: posProducts, fetchProducts: fetchPosProducts } = usePos();
   const { plans: membershipPlans, fetchPlans } = useMembership();
@@ -83,6 +86,8 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
   const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [legalModalTab, setLegalModalTab] = useState('terms');
   const [legalConfig, setLegalConfig] = useState(DEFAULT_LEGAL_CONFIG);
+  const [gymSchedule, setGymSchedule] = useState(DEFAULT_GYM_SCHEDULE);
+  const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
 
   useEffect(() => {
     fetchEcommerceProducts({ published: true });
@@ -98,6 +103,14 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
         }
       })
       .catch(() => {});
+    clienteAxios
+      .get('/settings/schedule')
+      .then(({ data: res }) => {
+        if (res?.success && res?.data) {
+          setGymSchedule(res.data);
+        }
+      })
+      .catch(() => {});
   }, [fetchEcommerceProducts, fetchPosProducts, fetchPlans, fetchAnnouncements, fetchEvents]);
 
   const activePlans = membershipPlans || [];
@@ -107,11 +120,16 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
     return (p.category || '').toLowerCase() === selectedStoreCategory.toLowerCase();
   });
 
-  const activePos = (posProducts || []).filter((p) => p.is_active !== false).slice(0, 8);
+  const activePos = (posProducts || [])
+    .filter(
+      (p) =>
+        p.is_active !== false &&
+        String(p.category || '').trim().toLowerCase() !== 'pase diario'
+    )
+    .slice(0, 8);
 
   const openWhatsApp = (text, customPhone = DEFAULT_WHATSAPP) => {
-    const cleanPhone = (customPhone || DEFAULT_WHATSAPP).replace(/[^0-9]/g, '');
-    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`, '_blank');
+    openWhatsAppMessage(text, customPhone || DEFAULT_WHATSAPP);
   };
 
   const openLegal = (tab) => {
@@ -389,7 +407,7 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
 
                   <div>
                     <span className="text-[11px] font-black uppercase text-indigo-600 tracking-wider">
-                      Vigencia {days} días
+                      Vigencia {days} {days === 1 ? 'día' : 'días'}
                     </span>
                     <h3 className="text-2xl font-black text-slate-900 mt-1">{plan.name}</h3>
 
@@ -420,7 +438,7 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
                           navigate('/login?mode=register');
                         } else {
                           openWhatsApp(
-                            `Hola STRONG GYM 👋, quiero activar el plan *${plan.name}* ($${price.toLocaleString('es-CO')} COP por ${days} días).`
+                            `Hola STRONG GYM, quiero activar el plan *${plan.name}* ($${price.toLocaleString('es-CO')} COP por ${days} ${days === 1 ? 'día' : 'días'}).`
                           );
                         }
                       }}
@@ -437,7 +455,7 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
                       type="button"
                       onClick={() =>
                         openWhatsApp(
-                          `Hola STRONG GYM 👋, me gustaría recibir más información sobre el plan *${plan.name}* ($${price.toLocaleString('es-CO')} COP).`
+                          `Hola STRONG GYM, me gustaría recibir más información sobre el plan *${plan.name}* ($${price.toLocaleString('es-CO')} COP).`
                         )
                       }
                       className="w-full py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
@@ -542,7 +560,7 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
                         type="button"
                         onClick={() =>
                           openWhatsApp(
-                            `Hola STRONG GYM 👋, estoy interesado/a en el producto *${prod.name}* (Tallas: ${prod.sizes || 'Unitalla'} - Precio: $${price.toLocaleString('es-CO')} COP). ¿Tienen disponibilidad?`,
+                            `Hola STRONG GYM, estoy interesado/a en el producto *${prod.name}* (Tallas: ${prod.sizes || 'Unitalla'} - Precio: $${price.toLocaleString('es-CO')} COP). ¿Tienen disponibilidad?`,
                             prod.whatsapp_number
                           )
                         }
@@ -691,14 +709,30 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
         {/* 8. HORARIOS Y UBICACIÓN */}
         <section className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-8 md:p-10 shadow-xl grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
           <div className="space-y-3">
-            <span className="text-xs font-black uppercase tracking-widest text-indigo-400">
-              Horarios de Atención
-            </span>
-            <h3 className="text-2xl font-black">🕒 Entrena en tu Horario Ideal</h3>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-xs font-black uppercase tracking-widest text-indigo-400">
+                {gymSchedule.badge || 'Horarios de Atención'}
+              </span>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setScheduleModalOpen(true)}
+                  className="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 border border-white/20 text-white font-bold text-[11px] flex items-center gap-1.5 cursor-pointer transition-all"
+                >
+                  <HiPencilAlt className="w-3.5 h-3.5" />
+                  <span>Editar Horarios</span>
+                </button>
+              )}
+            </div>
+            <h3 className="text-2xl font-black">
+              {gymSchedule.title || '🕒 Entrena en tu Horario Ideal'}
+            </h3>
             <ul className="space-y-1.5 text-xs sm:text-sm text-slate-300">
-              <li>• <strong>Lunes a Viernes:</strong> 5:00 AM – 10:00 PM</li>
-              <li>• <strong>Sábados:</strong> 6:00 AM – 6:00 PM</li>
-              <li>• <strong>Domingos y Festivos:</strong> 7:00 AM – 1:00 PM</li>
+              {(gymSchedule.items || DEFAULT_GYM_SCHEDULE.items).map((it, idx) => (
+                <li key={idx}>
+                  • <strong>{it.label}:</strong> {it.hours}
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -710,7 +744,7 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
             <div className="flex flex-wrap md:justify-end gap-3">
               <button
                 type="button"
-                onClick={() => openWhatsApp('Hola STRONG GYM 👋, quiero recibir información sobre inscripciones y planes.')}
+                onClick={() => openWhatsApp('Hola STRONG GYM, quiero recibir información sobre inscripciones y planes.')}
                 className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-2 cursor-pointer shadow-lg shadow-emerald-600/20"
               >
                 <FaWhatsapp className="w-4 h-4" />
@@ -789,6 +823,15 @@ const LandingPage = ({ embedded = false, onOpenCookies }) => {
         onClose={() => setLegalModalOpen(false)}
         onOpenCookieSettings={onOpenCookies}
       />
+
+      {isAdmin && (
+        <ScheduleEditorModal
+          isOpen={scheduleModalOpen}
+          onClose={() => setScheduleModalOpen(false)}
+          initialSchedule={gymSchedule}
+          onSaved={(updated) => setGymSchedule(updated)}
+        />
+      )}
     </div>
   );
 };

@@ -180,7 +180,7 @@ const DashboardLayout = () => {
       name: 'Legal & Privacidad',
       path: '/legal',
       icon: HiShieldCheck,
-      allowedRoles: ['admin', 'worker', 'client']
+      allowedRoles: ['admin', 'client']
     }
   ];
 

@@ -2,17 +2,20 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
 import useMembership from '../hooks/useMembership';
+import usePos from '../hooks/usePos';
 import useAlerta from '../hooks/useAlerta';
 import {
   Modal,
   ConfirmModal,
   PageHeader,
   StatusBadge,
-  UserAvatar
+  UserAvatar,
+  ModalTicketPOS
 } from '../components';
 import {
   HiCreditCard,
   HiPlus,
+  HiMinus,
   HiTrash,
   HiCheckCircle,
   HiSearch,
@@ -27,11 +30,14 @@ import {
   HiQrcode,
   HiFilter,
   HiCheck,
-  HiRefresh
+  HiRefresh,
+  HiLightningBolt,
+  HiCash
 } from 'react-icons/hi';
 
 const Membresias = () => {
   const { clients, fetchClients, isAdmin, isWorker } = useAuth();
+  const { fetchProducts: fetchPosProducts, fetchCategories: fetchPosCategories, fetchSales: fetchPosSales } = usePos();
   const {
     plans,
     subscriptions,
@@ -41,6 +47,7 @@ const Membresias = () => {
     addPlan,
     deletePlan,
     assignSubscription,
+    sellDayPassWalkIn,
     updateSubscriptionStatus,
     checkClientAccess
   } = useMembership();
@@ -53,6 +60,7 @@ const Membresias = () => {
 
   // --- Estados para Crear Nuevo Plan (Solo ADMIN) ---
   const [isCreatePlanOpen, setIsCreatePlanOpen] = useState(false);
+  const [planType, setPlanType] = useState('REGULAR'); // 'REGULAR' | 'DAY_PASS'
   const [planName, setPlanName] = useState('');
   const [planPrice, setPlanPrice] = useState('');
   const [planDays, setPlanDays] = useState('30');
@@ -60,6 +68,14 @@ const Membresias = () => {
   const [planBenefits, setPlanBenefits] = useState([]);
   const [newBenefitInput, setNewBenefitInput] = useState('');
   const [savingPlan, setSavingPlan] = useState(false);
+
+  // --- Estados para Venta Rápida de Pase por Día (Sin Crear Cliente) ---
+  const [dayPassModalPlan, setDayPassModalPlan] = useState(null);
+  const [dayPassVisitorName, setDayPassVisitorName] = useState('');
+  const [dayPassQty, setDayPassQty] = useState(1);
+  const [dayPassPaymentMethod, setDayPassPaymentMethod] = useState('CASH');
+  const [sellingDayPass, setSellingDayPass] = useState(false);
+  const [dayPassReceipt, setDayPassReceipt] = useState(null);
 
   // --- Estados para Asignar Membresía a Socio (ADMIN y WORKER) ---
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
@@ -134,15 +150,66 @@ const Membresias = () => {
         badge: planBadge.trim() || null
       });
       setIsCreatePlanOpen(false);
+      setPlanType('REGULAR');
       setPlanName('');
       setPlanPrice('');
       setPlanDays('30');
       setPlanBadge('');
       setPlanBenefits([]);
+      fetchPosProducts();
+      fetchPosCategories();
     } catch (err) {
       // Error manejado en context
     } finally {
       setSavingPlan(false);
+    }
+  };
+
+  // Abrir Modal de Venta Rápida de Pase por Día (sin crear socio)
+  const handleOpenDayPassSale = (plan) => {
+    setDayPassModalPlan(plan);
+    setDayPassVisitorName('');
+    setDayPassQty(1);
+    setDayPassPaymentMethod('CASH');
+  };
+
+  const handleConfirmDayPassSale = async (e) => {
+    e.preventDefault();
+    if (!dayPassModalPlan) return;
+
+    setSellingDayPass(true);
+    try {
+      const qty = Math.max(1, parseInt(dayPassQty) || 1);
+      const unitPrice = parseFloat(dayPassModalPlan.price || 0);
+      const res = await sellDayPassWalkIn(dayPassModalPlan.id, {
+        quantity: qty,
+        paymentMethod: dayPassPaymentMethod
+      });
+
+      fetchPosProducts();
+      fetchPosCategories();
+      fetchPosSales();
+
+      setDayPassReceipt({
+        id: res?.sale?.id || Date.now(),
+        items: [
+          {
+            name: `${dayPassModalPlan.name} (Pase 1 Día)`,
+            quantity: qty,
+            price: unitPrice,
+            subtotal: unitPrice * qty
+          }
+        ],
+        total: unitPrice * qty,
+        clienteNombre: dayPassVisitorName.trim() || 'Visitante Pase del Día',
+        date: new Date().toLocaleString('es-CO')
+      });
+
+      setDayPassModalPlan(null);
+    } catch {
+      // Manejado en context
+    } finally {
+      setSellingDayPass(false);
     }
   };
 
@@ -326,7 +393,24 @@ const Membresias = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              {isAdmin && (
+                <button
+                  onClick={() => {
+                    setPlanType('DAY_PASS');
+                    setPlanDays('1');
+                    setPlanName('Membresía por Día');
+                    setPlanBadge('Pase Diario');
+                    setPlanBenefits(['Acceso completo a máquinas y peso libre por 1 día']);
+                    setIsCreatePlanOpen(true);
+                  }}
+                  className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                >
+                  <HiLightningBolt className="w-4 h-4" />
+                  <span>+ Crear Membresía Día</span>
+                </button>
+              )}
+
               <button
                 onClick={() => setIsAssignModalOpen(true)}
                 className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
@@ -337,7 +421,14 @@ const Membresias = () => {
 
               {isAdmin && (
                 <button
-                  onClick={() => setIsCreatePlanOpen(true)}
+                  onClick={() => {
+                    setPlanType('REGULAR');
+                    setPlanDays('30');
+                    setPlanName('');
+                    setPlanBadge('');
+                    setPlanBenefits([]);
+                    setIsCreatePlanOpen(true);
+                  }}
                   className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
                 >
                   <HiPlus className="w-4 h-4" />
@@ -413,27 +504,41 @@ const Membresias = () => {
                   </div>
 
                   {/* Acciones de la tarjeta */}
-                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2 mt-4">
-                    <button
-                      onClick={() => {
-                        setAssignPlanId(plan.id.toString());
-                        setIsAssignModalOpen(true);
-                      }}
-                      className="flex-1 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-xs transition-colors cursor-pointer text-center"
-                    >
-                      Asignar a Socio
-                    </button>
-
-                    {isAdmin && (
+                  <div className="pt-4 border-t border-slate-100 flex flex-col gap-2 mt-4">
+                    {plan.durationDays === 1 && (
                       <button
                         type="button"
-                        onClick={() => setDeletePlanConfirm({ isOpen: true, planId: plan.id, planName: plan.name })}
-                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
-                        title="Eliminar este plan"
+                        onClick={() => handleOpenDayPassSale(plan)}
+                        className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
                       >
-                        <HiTrash className="w-4 h-4" />
+                        <HiLightningBolt className="w-4 h-4" />
+                        <span>Venta Rápida del Día (Sin Crear Cliente)</span>
                       </button>
                     )}
+
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAssignPlanId(plan.id.toString());
+                          setIsAssignModalOpen(true);
+                        }}
+                        className="flex-1 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-xs transition-colors cursor-pointer text-center"
+                      >
+                        {plan.durationDays === 1 ? 'Asignar a Socio Existente' : 'Asignar a Socio'}
+                      </button>
+
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => setDeletePlanConfirm({ isOpen: true, planId: plan.id, planName: plan.name })}
+                          className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
+                          title="Eliminar este plan"
+                        >
+                          <HiTrash className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -733,6 +838,58 @@ const Membresias = () => {
         badgeColor="indigo"
       >
         <form onSubmit={handleCreatePlanSubmit} className="space-y-4">
+          {/* Selector de Tipo de Membresía */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+              Tipo de Membresía
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setPlanType('REGULAR');
+                  if (planDays === '1') setPlanDays('30');
+                }}
+                className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                  planType === 'REGULAR'
+                    ? 'bg-indigo-50 border-indigo-600 text-indigo-950'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <p className="text-xs font-black">🗓️ Membresía Regular</p>
+                <p className="text-[10px] text-slate-500 mt-0.5">
+                  Mensual, trimestral o semestral para socios registrados.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setPlanType('DAY_PASS');
+                  setPlanDays('1');
+                  if (!planName.trim()) setPlanName('Membresía por Día');
+                  if (!planBadge.trim()) setPlanBadge('Pase Diario');
+                }}
+                className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                  planType === 'DAY_PASS' || planDays === '1'
+                    ? 'bg-emerald-50 border-emerald-600 text-emerald-950'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <p className="text-xs font-black">🎟️ Membresía por Día (1 Día)</p>
+                <p className="text-[10px] text-slate-500 mt-0.5">
+                  Permite venta rápida en caja sin obligar a crear cliente.
+                </p>
+              </button>
+            </div>
+          </div>
+
+          {(planType === 'DAY_PASS' || planDays === '1') && (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+              <strong>✓ Integración automática con Caja (POS):</strong> Al durar <strong>1 día</strong>, podrás venderla en 1 clic sin pedir datos ni crear usuario, quedando registrada como una venta normal del día.
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
               Nombre del Plan *
@@ -768,11 +925,17 @@ const Membresias = () => {
               </label>
               <input
                 type="number"
+                min="1"
                 placeholder="30"
                 value={planDays}
-                onChange={(e) => setPlanDays(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setPlanDays(val);
+                  setPlanType(val === '1' ? 'DAY_PASS' : 'REGULAR');
+                }}
+                disabled={planType === 'DAY_PASS'}
                 required
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-600"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-600 disabled:opacity-70"
               />
             </div>
           </div>
@@ -861,6 +1024,28 @@ const Membresias = () => {
         badgeColor="purple"
       >
         <form onSubmit={handleAssignSubmit} className="space-y-4">
+          {selectedPlanObj && selectedPlanObj.durationDays === 1 && (
+            <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-xs text-emerald-950">
+                <p className="font-black">🎟️ ¿El cliente solo viene por hoy y NO quiere crear cuenta?</p>
+                <p className="text-[11px] text-emerald-800 mt-0.5">
+                  Regístralo directo como una venta normal del día sin pedirle correo ni documento.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAssignModalOpen(false);
+                  handleOpenDayPassSale(selectedPlanObj);
+                }}
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shrink-0 cursor-pointer transition-colors flex items-center justify-center gap-1.5"
+              >
+                <HiLightningBolt className="w-4 h-4" />
+                <span>Vender sin Cliente</span>
+              </button>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
               1. Seleccionar Socio *
@@ -966,6 +1151,137 @@ const Membresias = () => {
           </div>
         </form>
       </Modal>
+
+      {/* ================= MODAL: VENTA RÁPIDA DE PASE POR DÍA (SIN CREAR CLIENTE) ================= */}
+      <Modal
+        isOpen={Boolean(dayPassModalPlan)}
+        onClose={() => setDayPassModalPlan(null)}
+        maxWidth="md"
+        title="Venta Rápida de Membresía por Día"
+        subtitle="Se registra directamente como una venta normal en Caja (POS) sin crear usuario."
+        badge="Pase Diario • Mostrador"
+        badgeColor="emerald"
+      >
+        {dayPassModalPlan && (
+          <form onSubmit={handleConfirmDayPassSale} className="space-y-4">
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-black uppercase text-emerald-700 tracking-wider">
+                  Vigencia 1 Día
+                </span>
+                <h4 className="text-base font-black text-slate-900">{dayPassModalPlan.name}</h4>
+              </div>
+              <div className="text-right">
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Tarifa unitaria</span>
+                <span className="text-lg font-black text-slate-900">
+                  ${(dayPassModalPlan.price || 0).toLocaleString('es-CO')}
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Nombre para el Ticket (Opcional — No crea cuenta)
+              </label>
+              <input
+                type="text"
+                placeholder="Ej. Visitante Mostrador, Carlos..."
+                value={dayPassVisitorName}
+                onChange={(e) => setDayPassVisitorName(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:bg-white focus:border-emerald-600"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Cantidad de Pases
+                </label>
+                <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setDayPassQty((q) => Math.max(1, q - 1))}
+                    className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <HiMinus className="w-4 h-4" />
+                  </button>
+                  <span className="text-sm font-black text-slate-900">{dayPassQty}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDayPassQty((q) => q + 1)}
+                    className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <HiPlus className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Método de Pago
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { id: 'CASH', label: 'Efectivo', icon: HiCash },
+                    { id: 'TRANSFER', label: 'Transf.', icon: HiCreditCard },
+                    { id: 'CARD', label: 'Tarjeta', icon: HiCreditCard }
+                  ].map((m) => {
+                    const IconComp = m.icon;
+                    const active = dayPassPaymentMethod === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setDayPassPaymentMethod(m.id)}
+                        className={`py-2 px-2 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-1 border transition-all cursor-pointer ${
+                          active
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        <IconComp className="w-4 h-4" />
+                        <span>{m.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+              <span className="text-xs font-black uppercase text-emerald-900">Total a Cobrar Hoy</span>
+              <span className="text-2xl font-black text-emerald-800">
+                ${((dayPassModalPlan.price || 0) * dayPassQty).toLocaleString('es-CO')} COP
+              </span>
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDayPassModalPlan(null)}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={sellingDayPass}
+                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors cursor-pointer shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <HiCheckCircle className="w-4 h-4" />
+                <span>{sellingDayPass ? 'Registrando venta...' : 'Cobrar Venta del Día'}</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Ticket comprobante al vender un Pase por Día */}
+      <ModalTicketPOS
+        isOpen={Boolean(dayPassReceipt)}
+        onClose={() => setDayPassReceipt(null)}
+        ventaData={dayPassReceipt}
+      />
 
       {/* ================= CONFIRM MODAL: ELIMINAR PLAN ================= */}
       <ConfirmModal

@@ -17,6 +17,7 @@ import {
   HiChevronUp
 } from 'react-icons/hi';
 import { FaWhatsapp } from 'react-icons/fa';
+import { openWhatsAppMessage } from '../utils/whatsapp';
 
 const NEWS_CATEGORIES = ['Todas', 'Novedades', 'Horarios', 'Equipamiento', 'Nutrición'];
 
@@ -51,14 +52,14 @@ const Comunidad = () => {
   };
 
   const shareNewsWhatsApp = (item) => {
-    const msg = `📢 *COMUNICADO STRONG GYM* 🏋️‍♂️\n━━━━━━━━━━━━━━━━━━━━\n📌 *${item.title}*\n📅 Fecha: ${item.date || 'Reciente'}\n\n${item.content || item.summary || ''}\n━━━━━━━━━━━━━━━━━━━━\n💪 _STRONG GYM - Fitness Center_`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    const msg = `*COMUNICADO - STRONG GYM*\n━━━━━━━━━━━━━━━━━━━━\n▸ *${item.title}*\n• Fecha: ${item.date || 'Reciente'}\n\n${item.content || item.summary || ''}\n━━━━━━━━━━━━━━━━━━━━\n_STRONG GYM - Fitness Center_`;
+    openWhatsAppMessage(msg);
   };
 
   const shareEventWhatsApp = (item) => {
     const dateStr = `${item.day} de ${item.month}`;
-    const msg = `🏆 *EVENTO EN STRONG GYM* 🏋️‍♂️\n━━━━━━━━━━━━━━━━━━━━\n📌 *${item.title}*\n📅 Fecha: ${dateStr} - ${item.time || ''}\n📍 Lugar: ${item.location || 'STRONG GYM'}\n\n${item.description || ''}\n━━━━━━━━━━━━━━━━━━━━\n💪 ¡Acompáñanos en STRONG GYM!`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    const msg = `*EVENTO EN STRONG GYM*\n━━━━━━━━━━━━━━━━━━━━\n★ *${item.title}*\n• Fecha: ${dateStr} - ${item.time || ''}\n• Lugar: ${item.location || 'STRONG GYM'}\n\n${item.description || ''}\n━━━━━━━━━━━━━━━━━━━━\n_¡Acompáñanos en STRONG GYM!_`;
+    openWhatsAppMessage(msg);
   };
 
   const filteredAnnouncements = (announcements || []).filter((a) => {

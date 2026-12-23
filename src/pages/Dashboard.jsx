@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import useAuth from '../hooks/useAuth';
 import { Link } from 'react-router-dom';
+import ScheduleEditorModal from '../components/ScheduleEditorModal';
 import {
   HiUserGroup,
   HiClipboardList,
@@ -10,12 +11,14 @@ import {
   HiHeart,
   HiIdentification,
   HiArrowRight,
-  HiArchive
+  HiArchive,
+  HiClock
 } from 'react-icons/hi';
 
 const Dashboard = () => {
   const { user, role, clients, workers } = useAuth();
   const currentRole = (role || user?.role || 'client').toLowerCase();
+  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
 
   // ----------------------------------------------------
   // VISTA PARA CLIENTES / SOCIOS
@@ -166,7 +169,7 @@ const Dashboard = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Link
             to="/socios"
             className="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md shadow-indigo-100 transition-all flex items-center gap-2"
@@ -179,6 +182,16 @@ const Dashboard = () => {
           >
             Punto de Venta
           </Link>
+          {currentRole === 'admin' && (
+            <button
+              type="button"
+              onClick={() => setIsScheduleModalOpen(true)}
+              className="px-4 py-3 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-800 font-bold text-xs border border-slate-200 transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <HiClock className="w-4 h-4 text-indigo-600" />
+              <span>Editar Horarios</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -297,6 +310,12 @@ const Dashboard = () => {
           </Link>
         )}
       </div>
+      {currentRole === 'admin' && (
+        <ScheduleEditorModal
+          isOpen={isScheduleModalOpen}
+          onClose={() => setIsScheduleModalOpen(false)}
+        />
+      )}
     </div>
   );
 };

@@ -24,6 +24,7 @@ import {
   HiInformationCircle
 } from 'react-icons/hi';
 import { FaWhatsapp } from 'react-icons/fa';
+import { openWhatsAppMessage } from '../utils/whatsapp';
 
 const CATEGORIES = ['Todos', 'Ropa Hombre', 'Ropa Mujer', 'Accesorios', 'Suplementos'];
 const DEFAULT_PRODUCT_IMG = 'https://images.unsplash.com/photo-1584735935682-2f2b69dff9d2?q=80&w=600';
@@ -120,18 +121,16 @@ const Tienda = () => {
   // --- WhatsApp Handlers ---
   const handleOrderSingleWhatsApp = (product, size = '') => {
     const phone = product.whatsapp_number || DEFAULT_WHATSAPP_NUMBER;
-    const cleanPhone = phone.replace(/[^0-9]/g, '');
     const priceNum = typeof product.price === 'number' ? product.price : parseFloat(product.price || 0);
-    const sizeText = size ? `(Talla: *${size}*)` : '';
+    const sizeText = size ? `(Talla: *${size}*) ` : '';
 
-    const message = `Hola STRONG GYM 👋, estoy interesado/a en la prenda/producto: *${product.name}* ${sizeText} (Precio: $${priceNum.toLocaleString('es-CO')} COP). ¿Tienen disponibilidad en stock?`;
-    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`, '_blank');
+    const message = `Hola STRONG GYM, estoy interesado/a en el producto: *${product.name}* ${sizeText}(Precio: $${priceNum.toLocaleString('es-CO')} COP). ¿Tienen disponibilidad en stock?`;
+    openWhatsAppMessage(message, phone);
   };
 
   const handleSendCartWhatsApp = () => {
     if (cart.length === 0) return;
     const phone = cart[0]?.whatsapp_number || DEFAULT_WHATSAPP_NUMBER;
-    const cleanPhone = phone.replace(/[^0-9]/g, '');
     const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
     const itemsSummary = cart
@@ -143,12 +142,12 @@ const Tienda = () => {
       .join('\n');
 
     const message =
-      `Hola STRONG GYM 👋, quisiera consultar y solicitar los siguientes productos de la tienda virtual:\n\n` +
+      `Hola STRONG GYM, quisiera consultar y solicitar los siguientes productos de la tienda virtual:\n\n` +
       `${itemsSummary}\n\n` +
-      `💰 *Total Estimado: $${total.toLocaleString('es-CO')} COP*\n\n` +
+      `▸ *Total Estimado: $${total.toLocaleString('es-CO')} COP*\n\n` +
       `¿Tienen disponibilidad para coordinar la entrega o recoger en recepción? ¡Muchas gracias!`;
 
-    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`, '_blank');
+    openWhatsAppMessage(message, phone);
   };
 
   // --- CRUD Handlers ---

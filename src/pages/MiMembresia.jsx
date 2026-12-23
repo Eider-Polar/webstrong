@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { BRAND_LOGO_URL } from '../constants/brand';
+import { openWhatsAppMessage } from '../utils/whatsapp';
 import useAuth from '../hooks/useAuth';
 import useMembership from '../hooks/useMembership';
 import { PageHeader, UserAvatar } from '../components';
@@ -65,10 +66,10 @@ const MiMembresia = () => {
   const status = getStatusInfo();
 
   const handleRenewWhatsApp = (plan) => {
-    const phone = '573001234567'; // WhatsApp de recepción Strong Gym
+    const phone = import.meta.env.VITE_WHATSAPP_NUMBER || '573001234567';
     const planName = plan?.name || 'Membresía Strong Gym';
-    const msg = `Hola STRONG GYM 👋, soy ${user?.full_name || 'Socio'} (Doc: ${user?.document_id || ''}). Deseo renovar/adquirir el plan *${planName}*. ¿Cuáles son los medios de pago disponibles?`;
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+    const msg = `Hola STRONG GYM, soy ${user?.full_name || 'Socio'} (Doc: ${user?.document_id || ''}). Deseo renovar/adquirir el plan *${planName}*. ¿Cuáles son los medios de pago disponibles?`;
+    openWhatsAppMessage(msg, phone);
   };
 
   return (

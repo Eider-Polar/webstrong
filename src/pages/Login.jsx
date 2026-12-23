@@ -40,6 +40,7 @@ const Login = () => {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [documentId, setDocumentId] = useState('');
+  const [websiteHoneypot, setWebsiteHoneypot] = useState('');
   // Consentimiento Expreso (Opt-in desmarcado por defecto)
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [legalModalOpen, setLegalModalOpen] = useState(false);
@@ -142,6 +143,7 @@ const Login = () => {
         password,
         phone: phone.trim(),
         document_id: documentId.trim(),
+        website: websiteHoneypot,
         accepted_terms: true,
         terms_version: acceptedVersions.termsVersion || 'v1.0',
         privacy_version: acceptedVersions.privacyVersion || 'v1.0'
@@ -540,8 +542,21 @@ const Login = () => {
         <form onSubmit={mode === 'login' ? handleLoginSubmit : handleRegisterSubmit} className="space-y-4">
           {mode === 'register' && (
             <>
+              {/* Campo Honeypot invisible para atrapar bots automatizados */}
+              <div className="hidden" aria-hidden="true">
+                <label htmlFor="website-hp">Sitio Web (No llenar)</label>
+                <input
+                  id="website-hp"
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={websiteHoneypot}
+                  onChange={(e) => setWebsiteHoneypot(e.target.value)}
+                />
+              </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Nombre Completo *</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Nombre y Apellido *</label>
                 <input
                   type="text"
                   placeholder="Ej. Juan Pérez"
@@ -553,10 +568,11 @@ const Login = () => {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">DNI / Documento *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Cédula / Documento *</label>
                   <input
                     type="text"
-                    placeholder="12345678"
+                    inputMode="numeric"
+                    placeholder="Ej. 1020304050"
                     value={documentId}
                     onChange={(e) => setDocumentId(e.target.value)}
                     required

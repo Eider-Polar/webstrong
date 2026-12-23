@@ -80,9 +80,13 @@ const Pos = () => {
     return matchesCat && matchesQ;
   });
 
+  const isDayPassItem = (product) =>
+    String(product?.category || '').trim().toLowerCase() === 'pase diario';
+
   // Cart operations
   const addToCart = (product) => {
-    if (product.stock <= 0) {
+    const unlimitedPass = isDayPassItem(product);
+    if (!unlimitedPass && product.stock <= 0) {
       mostrarAlerta(`"${product.name}" no tiene stock disponible.`, true);
       return;
     }
@@ -90,7 +94,7 @@ const Pos = () => {
     setCart((prev) => {
       const existing = prev.find((item) => item.id === product.id);
       if (existing) {
-        if (existing.quantity >= product.stock) {
+        if (!unlimitedPass && existing.quantity >= product.stock) {
           mostrarAlerta(`Stock máximo alcanzado (${product.stock} unids).`, true);
           return prev;
         }
@@ -109,7 +113,7 @@ const Pos = () => {
           if (item.id === productId) {
             const newQty = item.quantity + delta;
             const prod = products.find((p) => p.id === productId);
-            if (prod && newQty > prod.stock) {
+            if (prod && !isDayPassItem(prod) && newQty > prod.stock) {
               mostrarAlerta(`Stock máximo: ${prod.stock} unids.`, true);
               return item;
             }
@@ -145,7 +149,8 @@ const Pos = () => {
     try {
       const receipt = await processSale(
         cart,
-        selectedClientId ? parseInt(selectedClientId) : null
+        selectedClientId ? parseInt(selectedClientId) : null,
+        paymentMethod
       );
 
       setLastSaleReceipt({
@@ -273,7 +278,8 @@ const Pos = () => {
               <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3.5">
                 {filteredProducts.map((p) => {
                   const inCartItem = cart.find((it) => it.id === p.id);
-                  const isOutOfStock = p.stock <= 0;
+                  const isPass = isDayPassItem(p);
+                  const isOutOfStock = !isPass && p.stock <= 0;
 
                   return (
                     <div
@@ -295,16 +301,18 @@ const Pos = () => {
                           <div className="flex items-center gap-1">
                             <span
                               className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                isOutOfStock
+                                isPass
+                                  ? 'bg-indigo-50 text-indigo-700'
+                                  : isOutOfStock
                                   ? 'bg-rose-100 text-rose-700'
                                   : p.stock < 5
                                   ? 'bg-amber-100 text-amber-800'
                                   : 'bg-emerald-50 text-emerald-700'
                               }`}
                             >
-                              {isOutOfStock ? 'Agotado' : `${p.stock} disp.`}
+                              {isPass ? '🎟️ 1 Día' : isOutOfStock ? 'Agotado' : `${p.stock} disp.`}
                             </span>
-                            {isAdmin && (
+                            {isAdmin && !isPass && (
                               <button
                                 type="button"
                                 title="Reabastecer stock (+10)"

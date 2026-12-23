@@ -144,6 +144,24 @@ export const MembershipProvider = ({ children }) => {
     }
   };
 
+  const sellDayPassWalkIn = async (planId, { quantity = 1, paymentMethod = 'CASH' } = {}) => {
+    try {
+      const { data: res } = await clienteAxios.post('/memberships/day-pass-sale', {
+        plan_id: parseInt(planId),
+        quantity: Math.max(1, parseInt(quantity) || 1),
+        payment_method: (paymentMethod || 'CASH').toUpperCase()
+      });
+      if (res.success) {
+        mostrarAlerta('Pase por Día registrado como venta normal en caja', false);
+        return res.data;
+      }
+    } catch (err) {
+      const msg = err.response?.data?.msg || 'Error al registrar la venta del pase por día';
+      mostrarAlerta(msg, true);
+      throw new Error(msg);
+    }
+  };
+
   return (
     <MembershipContext.Provider
       value={{
@@ -158,6 +176,7 @@ export const MembershipProvider = ({ children }) => {
         fetchMySubscriptions,
         checkClientAccess,
         assignSubscription,
+        sellDayPassWalkIn,
         updateSubscriptionStatus
       }}
     >

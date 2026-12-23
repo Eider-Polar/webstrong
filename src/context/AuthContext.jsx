@@ -26,21 +26,28 @@ export const AuthProvider = ({ children }) => {
     let isSubActive = false;
 
     if (latestSub && latestSub.end_date) {
-      const endD = new Date(latestSub.end_date);
+      const dateStr = String(latestSub.end_date).split('T')[0];
+      const [yStr, mStr, dStr] = dateStr.split('-');
+      const endD = new Date(Number(yStr), Number(mStr) - 1, Number(dStr), 23, 59, 59, 999);
       const now = new Date();
-      // Diferencia en días
-      const diffTime = endD.getTime() - now.getTime();
-      daysRemaining = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      
-      const day = endD.getDate().toString().padStart(2, '0');
-      const month = (endD.getMonth() + 1).toString().padStart(2, '0');
-      const year = endD.getFullYear();
-      expirationFormatted = `${day}/${month}/${year}`;
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
 
-      isSubActive = latestSub.status === 'ACTIVE' && daysRemaining >= 0 && latestSub.access_allowed !== false;
+      // Días restantes reales en zona horaria local
+      const diffTime = endD.getTime() - todayStart.getTime();
+      daysRemaining = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+      expirationFormatted = `${dStr.padStart(2, '0')}/${mStr.padStart(2, '0')}/${yStr}`;
+
+      isSubActive =
+        latestSub.status === 'ACTIVE' &&
+        now.getTime() <= endD.getTime() &&
+        latestSub.access_allowed !== false;
     } else if (latestSub) {
       isSubActive = latestSub.status === 'ACTIVE' && latestSub.access_allowed !== false;
     }
+
+    const isAccountActive = c.is_active !== false;
+    const isClientActive = isAccountActive && isSubActive;
 
     return {
       id: c.id.toString(),
@@ -49,7 +56,9 @@ export const AuthProvider = ({ children }) => {
       phone: c.phone,
       document_id: c.document_id,
       avatar_url: c.avatar_url,
-      active: isSubActive,
+      is_active: isAccountActive,
+      hasActiveSubscription: isSubActive,
+      active: isClientActive,
       role: c.role,
       planName: latestSub?.plan?.name || null,
       expirationDate: expirationFormatted,
@@ -91,9 +100,16 @@ export const AuthProvider = ({ children }) => {
 
   const fetchClients = useCallback(async () => {
     try {
-      const { data: res } = await clienteAxios.get('/users?role=CLIENT');
+      const { data: res } = await clienteAxios.get('/users?role=CLIENT&limit=500');
       if (res.success && res.data) {
-        const normalized = (res.data.rows || []).map(c => normalizeClientData(c));
+        const normalized = (res.data.rows || [])
+          .map((c) => normalizeClientData(c))
+          .sort((a, b) => {
+            if (Boolean(a.active) !== Boolean(b.active)) {
+              return a.active ? -1 : 1;
+            }
+            return (a.name || '').localeCompare(b.name || '', 'es');
+          });
         setClients(normalized);
       }
     } catch (err) {
